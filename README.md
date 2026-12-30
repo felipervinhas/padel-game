@@ -4,7 +4,7 @@ Jogo de padel em 3D no navegador, em duplas, contra o computador.
 
 - `index.html`: página, menus e placar
 - `sim.js`: física, regras, placar e jogadores do computador (não desenha nada)
-- `cena.js`: quadra, câmera e efeitos
+- `cena.js`: quadra, entorno, as cinco câmeras e efeitos
 - `jogadores.js`: atletas realistas e golpes
 - `jogo.js`: comandos, som e telas
 - `teste.js`: `node teste.js` confere o placar e simula partidas inteiras

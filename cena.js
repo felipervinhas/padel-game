@@ -9,7 +9,7 @@ function criarCena(canvas) {
   ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFShadowMap; ren.shadowMap.autoUpdate = false;
   ren.outputEncoding = T.sRGBEncoding;
   const sc = new T.Scene(), cam = new T.PerspectiveCamera(42, 1, 0.1, 220);
-  sc.fog = new T.Fog(0xcdeaf0, 45, 130);
+  sc.fog = new T.Fog(0xc9d9d6, 40, 120);
 
   const lin = c => new T.Color(c).convertSRGBToLinear();
   const mat = (c, o) => new T.MeshLambertMaterial(Object.assign({ color: lin(c) }, o));
@@ -53,63 +53,135 @@ function criarCena(canvas) {
   }
   const plain = side => o => o.material.isMeshLambertMaterial && !o.material.map && o.material.side === side;
 
-  // Céu, luz e chão
-  sc.background = tex(4, 256, (x, w, h) => {
-    const g = x.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#3fa9d8'); g.addColorStop(0.55, '#a5dcea'); g.addColorStop(1, '#ffe9cf');
+  // Céu com nuvens suaves, pintado numa esfera em volta de tudo
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const ceu = new T.Mesh(new T.SphereGeometry(170, 32, 16), new T.MeshBasicMaterial({ side: T.BackSide, fog: false, depthWrite: false, map: tex(1024, 512, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, 0, h * 0.52);
+    g.addColorStop(0, '#2f77b8'); g.addColorStop(0.6, '#7fb4da'); g.addColorStop(1, '#d9e8ee');
     x.fillStyle = g; x.fillRect(0, 0, w, h);
-  });
-  sc.add(new T.HemisphereLight(0xe6f6ff, 0xe09a78, 0.85));
-  const sun = new T.DirectionalLight(0xfff0d6, 1.15);
+    for (let i = 0; i < 26; i++) {
+      const cx = rnd(0, w), cy = h * rnd(0.26, 0.46), n = rnd(10, 24), a = rnd(0.05, 0.13);
+      for (let k = 0; k < n; k++) for (const o of [-w, 0, w]) {
+        const r = rnd(8, 24), px = cx + o + rnd(-70, 70), py = cy + rnd(-6, 6), c = x.createRadialGradient(px, py, 0, px, py, r);
+        c.addColorStop(0, `rgba(255,255,255,${a})`); c.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = c; x.fillRect(px - r, py - r, r * 2, r * 2);
+      }
+    }
+  }) }));
+  ceu.renderOrder = -2; ceu.userData.keep = true; sc.add(ceu);
+  sc.add(new T.HemisphereLight(0xe3f0ff, 0x8d9484, 0.85));
+  const sun = new T.DirectionalLight(0xfff0dc, 1.15);
   sun.position.set(-11, 19, 8); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 50 });
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   sc.add(sun);
-  add(new T.PlaneGeometry(260, 260), mat(0xe58a5f), 0, -0.06, 0, null, 0).rotation.x = -Math.PI / 2;
-  add(box(17, 0.05, 27), mat(0xd9653d), 0, -0.035, 0, null, 0);
+
+  // Bosque pintado folha por folha num painel redondo, bem longe da quadra
+  const bosque = tex(2048, 512, (x, w, h) => {
+    const wrap = f => { for (const o of [-w, 0, w]) f(o); };
+    const copa = (cx, cy, r, tons, n) => {
+      for (let i = 0; i < n; i++) {
+        const a = rnd(0, 6.283), d = Math.sqrt(Math.random()) * r, px = Math.cos(a) * d, py = Math.sin(a) * d * 0.82;
+        const luz = (-py * 0.8 - px * 0.35) / r + rnd(-0.45, 0.45);     // mais claro em cima, à esquerda
+        x.fillStyle = tons[luz > 0.45 ? 3 : luz > 0.05 ? 2 : luz > -0.4 ? 1 : 0];
+        const s1 = rnd(1.6, 4.2), t = rnd(0, 3); wrap(o => { x.beginPath(); x.ellipse(cx + px + o, cy + py, s1, s1 * 0.55, t, 0, 7); x.fill(); });
+      }
+    };
+    x.fillStyle = '#9db9b4'; wrap(o => { x.beginPath(); x.moveTo(o, h); for (let i = 0; i <= 64; i++) x.lineTo(o + i * w / 64, h * (0.5 - 0.1 * Math.sin(i / 64 * 6.283) - 0.05 * Math.sin(i / 64 * 6.283 * 3 + 1))); x.lineTo(o + w, h); x.fill(); });
+    for (let i = 0; i < 46; i++) copa(i * w / 46 + rnd(-14, 14), h * rnd(0.56, 0.64), rnd(34, 52), ['#55786a', '#668b76', '#789c80', '#8dae8b'], 420);
+    x.fillStyle = '#35563f'; x.fillRect(0, h * 0.66, w, h);
+    for (let i = 0; i < 44; i++) copa(i * w / 44 + rnd(-12, 12), h * rnd(0.62, 0.7), rnd(38, 56), ['#2c4a37', '#3a5d44', '#4b7150', '#648a62'], 420);
+    for (let i = 0; i < 17; i++) {
+      const cx = i * w / 17 + rnd(-30, 30), top = h * rnd(0.3, 0.5), r = rnd(46, 66), tons = [['#1f3d26', '#2f5732', '#46743c', '#6d9850'], ['#24402b', '#375c38', '#52793f', '#83a35a'], ['#1c3a2c', '#2a5238', '#3d6c45', '#5e8d58']][i % 3];
+      x.fillStyle = '#4b3b2c'; wrap(o => x.fillRect(cx + o - 7, top, 14, h - top));
+      for (let k = 0; k < 11; k++) { const q = k / 10; copa(cx + rnd(-1, 1) * r * (0.35 + 0.85 * Math.sin(Math.PI * (0.15 + q * 0.7))), top + (q * 2.1 - 0.7) * r, r * rnd(0.45, 0.8), tons, 420); }
+    }
+    for (let i = 0; i < 120; i++) copa((i % 60) * w / 60 + rnd(-10, 10), h * (i < 60 ? rnd(0.74, 0.8) : rnd(0.85, 0.92)), rnd(30, 44), ['#1b3522', '#284a2c', '#3a6337', '#557f45'], 260);
+    x.fillStyle = '#21402a'; x.fillRect(0, h * 0.93, w, h);
+  });
+  bosque.wrapS = T.RepeatWrapping; bosque.repeat.x = 3;
+  const mata = new T.Mesh(new T.CylinderGeometry(27, 27, 13, 48, 1, true), new T.MeshBasicMaterial({ map: bosque, side: T.BackSide, transparent: true, depthWrite: false, fog: false }));
+  mata.position.y = 6.3; mata.renderOrder = -1; mata.userData.keep = true; sc.add(mata);
+
+  // Gramado e piso de concreto em volta da quadra
+  const chao = (w, d, y, map, rx, rz) => { map.wrapS = map.wrapT = T.RepeatWrapping; map.repeat.set(rx, rz); map.anisotropy = 8; add(new T.PlaneGeometry(w, d), new T.MeshLambertMaterial({ map }), 0, y, 0, null, 0).rotation.x = -Math.PI / 2; };
+  chao(200, 200, -0.06, tex(256, 256, (x, w, h) => {
+    x.fillStyle = '#4a6d38'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9000; i++) { x.fillStyle = ['#3c5c2e', '#567c40', '#64884a', '#41632f'][i % 4]; x.fillRect(rnd(0, w), rnd(0, h), 1.3, rnd(2, 5)); }
+  }), 50, 50);
+  chao(21, 30, -0.03, tex(512, 512, (x, w, h) => {
+    x.fillStyle = '#8b8a85'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9000; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(30,30,28,.06)'; const r = rnd(1, 3); x.fillRect(rnd(0, w), rnd(0, h), r, r); }
+    x.strokeStyle = 'rgba(40,40,38,.4)'; x.lineWidth = 3; x.strokeRect(0, 0, w, h);
+  }), 7, 10);
+
+  // Lona verde em volta, como nos clubes: a bola aparece bem na frente dela
+  const lona = (w, letras) => tex(w, 205, (x, W0, h) => {
+    const pinta = () => {
+      x.fillStyle = '#153a2b'; x.fillRect(0, 0, W0, h);
+      for (let i = 0; i < W0; i += 4) { x.fillStyle = `rgba(${Math.sin(i * 0.05) + Math.sin(i * 0.021) > 0 ? '255,255,255' : '0,0,0'},${Math.abs(Math.sin(i * 0.05) + Math.sin(i * 0.021)) * 0.03})`; x.fillRect(i, 0, 4, h); }
+      x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(0, h - 10, W0, 10); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(0, 0, W0, 5);
+      if (letras) { x.fillStyle = '#e9efe9'; x.font = '800 104px "Saira Condensed","Arial Narrow",Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BATE NO VIDRO', W0 / 2, h / 2 + 4); }
+    };
+    pinta(); if (letras && document.fonts) document.fonts.load('800 104px "Saira Condensed"').then(() => { pinta(); comLetras.needsUpdate = true; }, () => {});
+  });
+  const comLetras = lona(2048, true), lisa = lona(512); lisa.wrapS = T.RepeatWrapping;
+  const cerca = (w, map, x, z, ry) => { const o = add(new T.PlaneGeometry(w, 2.4), new T.MeshLambertMaterial({ map }), x, 1.2, z, null, 0); o.rotation.y = ry; o.receiveShadow = false; if (map === lisa) { const u = o.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, u.getX(i) * w / 6); } };
+  cerca(24, comLetras, 0, -15, 0);
+  for (const q of [-1, 1]) { cerca(24, comLetras, q * 12, -3, -q * Math.PI / 2); cerca(24, lisa, q * 12, 21, -q * Math.PI / 2); }
 
   // Piso azul com areia e linhas
-  const turf = tex(512, 1024, (x, w, h) => {
-    x.fillStyle = '#1b56cf'; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 26000; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.055)' : 'rgba(4,20,90,.1)'; x.fillRect(Math.random() * w, Math.random() * h, 1.6, 3); }
-    const m = w / 10; x.fillStyle = '#fff';
-    const s = SL * m, t = 3.2;
+  const turf = tex(small ? 512 : 1024, small ? 1024 : 2048, (x, w, h) => {
+    const m = w / 10, k = w / 512;
+    x.fillStyle = '#17499a'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { const px = rnd(0, w), py = rnd(0, h), r = rnd(0.5, 1.8) * m, c = x.createRadialGradient(px, py, 0, px, py, r); c.addColorStop(0, i % 2 ? 'rgba(196,205,214,.05)' : 'rgba(6,20,70,.07)'); c.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = c; x.fillRect(px - r, py - r, r * 2, r * 2); }
+    for (let i = 0; i < 90000; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(222,226,224,.07)' : 'rgba(4,18,70,.12)'; x.fillRect(Math.random() * w, Math.random() * h, 0.75 * k, 1.2 * k); }
+    x.fillStyle = '#eef2f4';
+    const s = SL * m, t = 3 * k;
     x.fillRect(0, h / 2 - s - t / 2, w, t); x.fillRect(0, h / 2 + s - t / 2, w, t);
     x.fillRect(w / 2 - t / 2, h / 2 - s - m * 0.2, t, s * 2 + m * 0.4);
   });
+  turf.anisotropy = 8;
   const floor = add(new T.PlaneGeometry(10, 20), new T.MeshLambertMaterial({ map: turf }), 0, 0, 0, null, 0);
   floor.rotation.x = -Math.PI / 2;
 
-  // Vidros, grades e postes
-  const glass = new T.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.17, side: T.DoubleSide, depthWrite: false });
+  // Vidros e grades. Cada parede é um grupo: a que fica entre a câmera e a quadra some.
+  const paredes = { fundo: new T.Group(), perto: new T.Group(), dir: new T.Group(), esq: new T.Group(), quina: new T.Group(), luzDir: new T.Group(), luzEsq: new T.Group() };
+  Object.values(paredes).forEach(g => sc.add(g));
+  const glass = new T.MeshBasicMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false, map: tex(128, 192, (x, w, h) => {
+    x.fillStyle = 'rgba(214,236,244,.13)'; x.fillRect(0, 0, w, h);
+    x.fillStyle = 'rgba(255,255,255,.1)'; for (const [a, b] of [[20, 26], [58, 10]]) { x.beginPath(); x.moveTo(a + 60, 0); x.lineTo(a + 60 + b, 0); x.lineTo(a - 40 + b, h); x.lineTo(a - 40, h); x.fill(); }
+    x.strokeStyle = 'rgba(235,250,255,.5)'; x.lineWidth = 2; x.strokeRect(0, 0, w, h);
+  }) });
   const meshTex = tex(32, 32, x => { x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeRect(0, 0, 32, 32); });
   meshTex.wrapS = meshTex.wrapT = T.RepeatWrapping;
-  const steel = mat(0x17306e);
-  const wire = new T.MeshBasicMaterial({ map: meshTex, color: 0x17306e, transparent: true, opacity: 0.42, side: T.DoubleSide, depthWrite: false });
-  const fence = (w, h, x, y, z, ry) => {
+  const steel = mat(0x16191f);
+  const wire = new T.MeshBasicMaterial({ map: meshTex, color: 0x14171c, transparent: true, opacity: 0.4, side: T.DoubleSide, depthWrite: false });
+  const fence = (par, w, h, x, y, z, ry) => {
     const geo = new T.PlaneGeometry(w, h), u = geo.attributes.uv;
     for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * w * 8, u.getY(i) * h * 8);
-    const o = add(geo, wire, x, y, z, null, 0);
+    const o = add(geo, wire, x, y, z, par, 0);
     o.rotation.y = ry; o.receiveShadow = false;
   };
-  const pane = (w, h, x, y, z, ry) => {
-    const o = add(new T.PlaneGeometry(w, h), glass, x, y, z, null, 0);
-    o.rotation.y = ry; o.receiveShadow = false;
-  };
-  const post = (x, z, h) => add(box(0.08, h, 0.08), steel, x, h / 2, z);
-  const rail = (w, x, y, z, side) => add(side ? box(0.05, 0.05, w) : box(w, 0.05, 0.05), steel, x, y, z);
+  const pane = (par, w, h, x, y, z, ry) => { const o = add(new T.PlaneGeometry(w, h), glass, x, y, z, par, 0); o.rotation.y = ry; o.receiveShadow = false; };
+  const post = (par, x, z, h) => add(box(0.07, h, 0.07), steel, x, h / 2, z, par);
+  const rail = (par, w, x, y, z, side) => add(side ? box(0.045, 0.045, w) : box(w, 0.045, 0.045), steel, x, y, z, par);
   for (const s of [-1, 1]) {
-    if (s < 0) for (let i = 0; i < 5; i++) pane(1.98, 3, -4 + i * 2, 1.5, s * L, 0);
-    if (s < 0) fence(10, 1, 0, 3.5, s * L, 0);
-    for (let i = 0; i <= 5; i++) if (s < 0 || i % 5 === 0) post(-5 + i * 2, s * (L + 0.05), 4);
-    if (s < 0) { rail(10, 0, 4, s * L); rail(10, 0, 3, s * L); }
+    const par = s < 0 ? paredes.fundo : paredes.perto;
+    for (let i = 0; i < 5; i++) pane(par, 1.98, 3, -4 + i * 2, 1.5, s * L, 0);
+    fence(par, 10, 1, 0, 3.5, s * L, 0);
+    for (let i = 0; i <= 5; i++) post(i % 5 ? par : i && s > 0 ? paredes.quina : sc, -5 + i * 2, s * (L + 0.05), 4);
+    rail(par, 10, 0, 4, s * L); rail(par, 10, 0, 3, s * L);
     for (const q of [-1, 1]) {
-      const x = q * W, r = Math.PI / 2;
-      pane(1.98, 3, x, 1.5, s * 9, r); pane(1.98, 2, x, 1, s * 7, r);
-      fence(2, 1, x, 3.5, s * 9, r); fence(2, 1, x, 2.5, s * 7, r); fence(5.2, 3, x, 1.5, s * 3.4, r);
-      post(x + q * 0.05, s * 8, 4); post(x + q * 0.05, s * 6, 3); post(x + q * 0.05, s * 3.4, 3); post(x + q * 0.05, s * 0.8, 3);
-      rail(2, x, 4, s * 9, 1); rail(7.2, x, 3, s * 4.4, 1); rail(2, x, 2, s * 7, 1);
+      const x = q * W, r = Math.PI / 2, w = q < 0 ? paredes.esq : paredes.dir;
+      pane(w, 1.98, 3, x, 1.5, s * 9, r); pane(w, 1.98, 2, x, 1, s * 7, r);
+      fence(w, 2, 1, x, 3.5, s * 9, r); fence(w, 2, 1, x, 2.5, s * 7, r); fence(w, 5.2, 3, x, 1.5, s * 3.4, r);
+      post(w, x + q * 0.05, s * 8, 4); post(w, x + q * 0.05, s * 3.4, 3); post(w, x + q * 0.05, s * 0.8, 3);
+      rail(w, 2, x, 4, s * 9, 1); rail(w, 7.2, x, 3, s * 4.4, 1); rail(w, 2, x, 2, s * 7, 1);
+      // refletor preso na estrutura
+      const luz = q < 0 ? paredes.luzEsq : paredes.luzDir;
+      add(new T.CylinderGeometry(0.045, 0.06, 6, 8), steel, x + q * 0.07, 3, s * 6, luz);
+      add(box(1, 0.05, 0.06), steel, x - q * 0.4, 5.95, s * 6, luz); add(box(0.5, 0.07, 0.34), mat(0xd8dde2), x - q * 0.75, 5.9, s * 6, luz);
     }
   }
   // Rede
@@ -118,44 +190,19 @@ function criarCena(canvas) {
   add(box(10, 0.07, 0.03), mat(0xffffff), 0, 0.88, 0); add(box(0.05, 0.86, 0.03), mat(0xffffff), 0, 0.43, 0);
   for (const q of [-1, 1]) add(new T.CylinderGeometry(0.05, 0.05, 1, 10), steel, q * 5, 0.5, 0);
 
-  // Clube em volta: arquibancada, sebe, casas, palmeiras, refletores
-  const white = mat(0xfff6ea), roof = mat(0xc9502e), leaf = mat(0x3f8f4f), leaf2 = mat(0x2f7443), trunk = mat(0xa9744a);
-  for (let i = 0; i < 4; i++) add(box(16, 0.55, 1.1), white, 0, 0.27 + i * 0.55, -13.6 - i * 1.1);
-  const fans = [], fg = new T.CylinderGeometry(0.17, 0.23, 0.6, 8), hg = new T.SphereGeometry(0.15, 10, 8);
-  const shirts = [0xffd23f, 0xffffff, 0xe8643c, 0x1746b8, 0x23a6a0, 0xf29bb2], skins = [0xf0c39d, 0xc98d62, 0x8a5a3c, 0xe0aa80];
-  const N = 76, bodies = new T.InstancedMesh(fg, mat(0xffffff), N), heads = new T.InstancedMesh(hg, mat(0xffffff), N), col = new T.Color();
-  for (let i = 0; i < N; i++) {
-    const r = i % 4;
-    fans.push({ x: -7.5 + (Math.floor(i / 4) / 18) * 15 + (Math.random() - 0.5) * 0.3, y: 0.85 + r * 0.55, z: -13.5 - r * 1.1, p: Math.random() * 6 });
-    bodies.setColorAt(i, col.copy(lin(shirts[(i * 7 + r) % 6]))); heads.setColorAt(i, col.copy(lin(skins[(i * 5) % 4])));
-  }
-  sc.add(bodies, heads);
-  add(box(60, 2.2, 1.6), leaf2, 0, 1.1, -21); 
-  for (const q of [-1, 1]) add(box(1.4, 1.5, 44), leaf2, q * 13.5, 0.75, -2);
-  for (const [x, w, h] of [[-19, 9, 5.5], [-8, 7, 4.2], [9, 10, 5], [21, 8, 6.4]]) {
-    add(box(w, h, 6), white, x, h / 2, -28);
-    add(box(w + 0.8, 0.5, 6.8), roof, x, h + 0.2, -28);
-    for (let i = 0; i < 3; i++) add(box(1, 1.5, 0.1), mat(0x2a78b8), x + (i - 1) * w * 0.29, h - 1.6, -24.95, null, 0);
-  }
-  const palm = (x, z, h) => {
-    const g = new T.Group(); g.position.set(x, 0, z); sc.add(g);
-    for (let i = 0; i < 5; i++) { const s = add(new T.CylinderGeometry(0.17 - i * 0.015, 0.2 - i * 0.015, h / 5 + 0.05, 8), trunk, Math.sin(i * 0.4) * 0.35, h / 10 + i * h / 5, 0, g); s.rotation.z = -0.07; }
-    for (let i = 0; i < 9; i++) {
-      const a = i / 9 * Math.PI * 2, f = new T.Group(); f.position.set(0.35, h, 0); f.rotation.y = a; g.add(f);
-      const geo = new T.PlaneGeometry(2.7, 0.62, 6, 2), p = geo.attributes.position;
-      for (let k = 0; k < p.count; k++) { const u = (p.getX(k) + 1.35) / 2.7, v = p.getY(k); p.setXYZ(k, u * 2.5, 0.55 * u - 1.75 * u * u - Math.abs(v) * 0.5, v * (1.15 - u * 0.95)); }
-      geo.computeVertexNormals();
-      add(geo, new T.MeshLambertMaterial({ color: lin(i % 2 ? 0x5cb868 : 0x3f9854), side: T.DoubleSide }), 0, 0, 0, f);
-    }
-  };
-  palm(-10.5, -12, 7); palm(10.8, -14, 8.2); palm(-15, -23, 9.5); palm(15.5, -22, 8); palm(1.5, -23, 9); palm(-10.4, -1, 6.2); palm(10.6, 1.5, 6.6);
-  for (const x of [-6.4, 6.4]) for (const z of [-7, 7]) {
-    add(new T.CylinderGeometry(0.07, 0.1, 7, 8), steel, x, 3.5, z);
-    add(box(0.3, 0.45, 1.3), mat(0xffffff), x - Math.sign(x) * 0.15, 7, z).rotation.z = Math.sign(x) * 0.4;
+  // Bancos e bolsas dos jogadores, do lado de fora
+  const madeira = mat(0x8a6240);
+  for (const [z, c] of [[-2.6, 0x7c2440], [2.6, 0x12706a]]) {
+    for (let i = 0; i < 3; i++) add(box(0.13, 0.045, 1.9), madeira, -7.3 + i * 0.16, 0.46, z);
+    for (let i = 0; i < 2; i++) add(box(0.04, 0.13, 1.9), madeira, -7.42, 0.66 + i * 0.18, z);
+    for (const q of [-0.75, 0.75]) { add(box(0.42, 0.44, 0.05), steel, -7.16, 0.22, z + q); add(box(0.05, 0.5, 0.05), steel, -7.45, 0.68, z + q); }
+    add(box(0.32, 0.3, 0.75), mat(c), -7.12, 0.63, z + 0.35); add(box(0.34, 0.04, 0.6), mat(0x14161a), -7.12, 0.63, z + 0.35);
   }
 
-  merge(sc, o => o.material === wire, wire); merge(sc, o => o.material === glass, glass);
-  for (const [i, side] of [0, 2].entries()) { const o = merge(sc, plain(side), flat[i]); o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false; }
+  const soltos = new Set(Object.values(paredes));
+  for (const g of soltos) { merge(g, o => o.material === wire, wire); merge(g, o => o.material === glass, glass); merge(g, plain(0), flat[0]).castShadow = g !== paredes.perto && g !== paredes.luzEsq && g !== paredes.luzDir; }
+  { const o = merge(sc, plain(0), flat[0], soltos); o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false; }
+  paredes.perto.visible = false;
   ren.shadowMap.needsUpdate = true;
 
   // ---------- Jogadores ----------
@@ -221,12 +268,12 @@ function criarCena(canvas) {
     .then(d => { atletas = [['voce', 'm', 0xe8643c, 0], ['nico', 'm', 0x12958d, 1], ['lia', 'f', 0xf2c230, 0], ['teo', 'm', 0x3b2148, 2]].map(a => Atletas.criar(sc, d, ...a)); })
     .catch(e => { falhou = true; console.warn('Atletas não carregaram', e); });
   const olho = new T.Vector3(), mao = new T.Vector3(), alvo = ppl.map(() => new T.Vector3()), giro = [Math.PI, Math.PI, 0, 0];
-  const lado = (p, x, sx) => (x - sx) * (p.team ? 1 : -1) > 0;    // true = lado esquerdo dele (backhand)
+  const esquerda = (p, x, sx) => (x - sx) * (p.team ? 1 : -1) > 0;    // true = lado esquerdo dele (backhand)
   // Escolhe o golpe e o instante dele: u < 0 é preparação, 0 é o contato, u > 0 é a terminação
   function golpe(g, p, i) {
     const s = p.swing, since = s ? g.t - s.t : 9;
     if (s && since < 0.62) {
-      const e = lado(p, s.x, p.x), hi = s.y > 1.75, tipo = s.type === 'serve' ? 'serve' : hi ? 'over' : s.type === 'lob' ? (e ? 'lobB' : 'lobF') : s.type === 'drive' ? (e ? 'back' : 'fore') : e ? 'backV' : 'foreV';
+      const e = esquerda(p, s.x, p.x), hi = s.y > 1.75, tipo = s.type === 'serve' ? 'serve' : hi ? 'over' : s.type === 'lob' ? (e ? 'lobB' : 'lobF') : s.type === 'drive' ? (e ? 'back' : 'fore') : e ? 'backV' : 'foreV';
       return { tipo, u: since, bola: alvo[i].set(s.x, s.y, s.z) };
     }
     if (g.phase === 'serve' && p.id === g.server) {
@@ -236,7 +283,7 @@ function criarCena(canvas) {
     const l = p.plan;
     if (g.phase !== 'rally' || !l || g.rally.last === p.team) return null;
     let u = Math.min(0, g.t - l.t); if (p.human && !p.arm) u = Math.min(u, -0.34);
-    const e = lado(p, l.x, l.sx), tipo = l.y > 1.75 ? 'over' : l.b === 0 ? (e ? 'backV' : 'foreV') : e ? 'back' : 'fore';
+    const e = esquerda(p, l.x, l.sx), tipo = l.y > 1.75 ? 'over' : l.b === 0 ? (e ? 'backV' : 'foreV') : e ? 'back' : 'fore';
     return { tipo, u, bola: alvo[i].set(l.x, l.y, l.z) };
   }
   function desenhaAtletas(g, dt) {
@@ -273,7 +320,7 @@ function criarCena(canvas) {
   }
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  let seated = false, camX = 0, cheer = 0, hist = [], portrait = false, w0 = 0, h0 = 0;
+  let camX = 0, hist = [], portrait = false, w0 = 0, h0 = 0;
   function size() {
     const w = innerWidth, h = innerHeight; if (w === w0 && h === h0 || !w || !h) return;
     w0 = w; h0 = h; ren.setSize(w, h, false); cam.aspect = w / h; portrait = w / h < 0.95; cam.updateProjectionMatrix();
@@ -288,7 +335,49 @@ function criarCena(canvas) {
     const avg = slowSum / slowN; slowSum = slowN = 0;
     if (avg > 21 && ratio > 0.6) { ratio = Math.max(0.6, ratio * (avg > 40 ? 0.7 : 0.85)); ren.setPixelRatio(ratio); w0 = 0; }
   }
-  const mtx = new T.Matrix4(), ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+  const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+
+  // ---------- Câmeras ----------
+  const VISTAS = ['TV', 'Jogador', 'Canto', 'Lateral', 'De cima'];
+  const tan = f => Math.tan(f * Math.PI / 360);
+  const alvoP = new T.Vector3(), alvoL = new T.Vector3(), deP = new T.Vector3(), deL = new T.Vector3(), olhaP = new T.Vector3();
+  let vista = 0, antes = '', passo = 1, deF = 42, foco = 0, jx = 0, jz = 12, jy = 1;
+  const lado = () => vista === 3 || (vista === 4 && !portrait);     // quadra deitada na tela
+  function camera(g, dt, menu, now) {
+    const h = g.players[0], B = g.ball, as = cam.aspect; let fov;
+    camX = ease(camX, h.x * 0.32 + B.x * 0.12, 3.5, dt);
+    foco = ease(foco, Math.max(-5, Math.min(5, h.z * 0.4 + B.z * 0.6)), 3, dt);
+    jx = ease(jx, h.x, 5, dt); jz = ease(jz, Math.min(14.5, Math.max(h.z + (portrait ? 5.6 : 4.4), B.z + 2.8)), 4, dt); jy = ease(jy, Math.max(0, Math.min(3, B.y - 2)), 3, dt);
+    if (menu) {
+      const a = still.matches ? 0 : Math.sin(now * 0.15);
+      fov = portrait ? 58 : 46; alvoP.set(2.6 + a * 1.2, 2.7, 9.6); alvoL.set(portrait ? 0.4 : -2.4, 0.9, -1);
+    } else if (vista === 1) {          // atrás de você
+      fov = portrait ? 64 : 50; alvoP.set(jx * 0.9, portrait ? 3.5 : 2.75, jz); alvoL.set(jx * 0.55 + B.x * 0.15, 0.75 + jy * 0.45, jz - 9);
+    } else if (vista === 2) {          // canto da quadra
+      fov = 40; const d = Math.max(16.5, 8.2 / (tan(fov) * as));
+      alvoP.set(d * 0.5 + camX * 0.5, 0.6 + d * 0.36, d * 0.76); alvoL.set(-0.5 + camX * 0.6, 0.2, 0.4);
+    } else if (vista === 3) {          // de lado, como nas transmissões
+      fov = 34; const d = portrait ? 5.4 / (tan(fov) * as) : Math.max(10.5, 8.9 / (tan(fov) * as)), z = portrait ? foco : foco * 0.32;
+      alvoP.set(5 + d * 0.92, 1.2 + d * 0.33, z); alvoL.set(0, portrait ? 0.6 : 2, z);
+    } else if (vista === 4) {          // de cima
+      fov = 34; const d = portrait ? Math.max(12.9 / tan(fov), 5.8 / (tan(fov) * as)) : Math.max(6.2 / tan(fov), 10.8 / (tan(fov) * as));
+      portrait ? alvoP.set(0, d, d * 0.17) : alvoP.set(d * 0.17, d, 0); alvoL.set(0, 0, 0);
+    } else if (portrait) {
+      fov = 50; const d = 6.1 / (tan(fov) * as); alvoP.set(camX * 0.3, 5.5 + d * 0.55, 7 + d * 0.84); alvoL.set(camX * 0.25, 0, 2.2);
+    } else {
+      fov = 40; const d = Math.max(9.2, 6.1 / (tan(fov) * as)); alvoP.set(camX, 2.7 + d * 0.46, 8.2 + d * 0.93); alvoL.set(camX * 0.6, 0.35, 1);
+    }
+    // troca de câmera: um movimento curto em vez de um corte
+    const qual = menu ? 'menu' : vista + (portrait ? 'p' : '');
+    if (qual !== antes) { passo = !antes || antes === 'menu' || menu || still.matches ? 1 : 0; antes = qual; deP.copy(cam.position); deL.copy(olhaP); deF = cam.fov; }
+    passo = Math.min(1, passo + dt / 0.55); const k = passo * passo * (3 - 2 * passo);
+    cam.position.lerpVectors(deP, alvoP, k); olhaP.lerpVectors(deL, alvoL, k); cam.fov = deF + (fov - deF) * k; cam.lookAt(olhaP);
+    // no celular em pé, sobe a imagem para os botões não cobrirem a quadra
+    if (portrait && !menu && vista) cam.setViewOffset(w0, h0, 0, h0 * (vista === 4 ? 0.035 : 0.1), w0, h0); else cam.clearViewOffset();
+    cam.updateProjectionMatrix();
+    const fora = cam.position.x > 5.2 && !(vista === 4 && !menu), atras = cam.position.z > 10.1;
+    paredes.dir.visible = paredes.luzDir.visible = !fora; paredes.perto.visible = !atras; paredes.quina.visible = !(fora && atras);
+  }
 
   function draw(g, dt, menu, now) {
     adapt(); size();
@@ -347,28 +436,8 @@ function criarCena(canvas) {
     if (g.phase === 'ready') hist = [];
     puffs.forEach(p => { p.life = Math.max(0, p.life - dt * 3); p.visible = p.life > 0; p.scale.setScalar(1 + (1 - p.life) * 3); p.material.opacity = p.life * 0.8; });
 
-    cheer = Math.max(0, cheer - dt * 0.7);
-    if (cheer > 0 || !seated) { seated = cheer === 0; for (let i = 0; i < N; i++) {
-      const f = fans[i], y = f.y + (still.matches ? 0 : Math.abs(Math.sin(now * 9 + f.p)) * 0.3 * cheer);
-      mtx.makeTranslation(f.x, y, f.z); bodies.setMatrixAt(i, mtx);
-      mtx.makeTranslation(f.x, y + 0.42, f.z); heads.setMatrixAt(i, mtx);
-    }
-    bodies.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true; }
-
-    // Câmera
-    if (menu) {
-      const a = still.matches ? 0 : Math.sin(now * 0.15);
-      cam.fov = portrait ? 58 : 46; cam.position.set(2.6 + a * 1.2, 2.7, 9.6);
-      cam.lookAt(portrait ? 0.4 : -2.4, 0.9, -1);
-    } else {
-      camX = ease(camX, h.x * 0.32 + B.x * 0.12, 3.5, dt);
-      // distância calculada para a largura da quadra caber na tela
-      const as = cam.aspect;
-      if (portrait) { cam.fov = 50; const d = 6.1 / (Math.tan(25 * Math.PI / 180) * as); cam.position.set(camX * 0.3, 5.5 + d * 0.55, 7 + d * 0.84); cam.lookAt(camX * 0.25, 0, 2.2); }
-      else { cam.fov = 40; const d = Math.max(9.2, 6.1 / (Math.tan(20 * Math.PI / 180) * as)); cam.position.set(camX, 2.7 + d * 0.46, 8.2 + d * 0.93); cam.lookAt(camX * 0.6, 0.35, 1); }
-    }
-    cam.updateProjectionMatrix();
+    camera(g, dt, menu, now);
     ren.render(sc, cam);
   }
-  return { draw, puff, carga: () => atletas || falhou ? 1 : progresso * 0.99, info: () => ({ calls: ren.info.render.calls, tris: ren.info.render.triangles, ratio }), cheer: v => { cheer = v; } };
+  return { draw, puff, carga: () => atletas || falhou ? 1 : progresso * 0.99, info: () => ({ calls: ren.info.render.calls, tris: ren.info.render.triangles, ratio }), vistas: VISTAS, vista: v => { vista = v; }, lado };
 }

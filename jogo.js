@@ -26,11 +26,11 @@
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
   }
-  function hiss(freq, dur, vol, slowIn) {
+  function hiss(freq, dur, vol) {
     if (!ac || muted || mode !== 'play') return;
     const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
     s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8;
-    g.gain.setValueAtTime(slowIn ? 0.001 : vol, t); if (slowIn) g.gain.linearRampToValueAtTime(vol, t + 0.25);
+    g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     s.connect(f).connect(g).connect(ac.destination); s.start(t, Math.random() * 0.5); s.stop(t + dur);
   }
@@ -41,7 +41,7 @@
     glass() { tone(880, 520, 0.12, 0.13); tone(210, 110, 0.1, 0.28); },
     mesh() { hiss(3400, 0.25, 0.25); tone(620, 480, 0.2, 0.05, 'square'); },
     net() { hiss(700, 0.14, 0.3); },
-    crowd(v) { hiss(1100, 1.7, 0.16 * v, true); hiss(2300, 1.3, 0.07 * v, true); }
+    point(us) { tone(us ? 520 : 330, us ? 540 : 320, 0.12, 0.16, 'triangle'); setTimeout(() => tone(us ? 780 : 247, us ? 800 : 240, 0.22, 0.16, 'triangle'), 110); }
   };
 
   // ---------- Placar e avisos ----------
@@ -83,7 +83,7 @@
       const tail = { game: us ? 'Game de vocês' : 'Game dos rivais', set: us ? 'Set de vocês' : 'Set dos rivais', match: us ? 'Vitória!' : 'Fim de jogo' }[d.res];
       const l = Padel.pointLabels(m), who = us ? 'Ponto de vocês' : 'Ponto dos rivais';
       say(d.why, tail || `${who}: ${l[0] === l[1] && l[0] === '40' ? 'iguais' : l.join(' a ')}`, 1900);
-      scene.cheer(d.shots > 8 || d.kind === 'winner' ? 1 : 0.55); sfx.crowd(d.shots > 8 || us ? 1 : 0.5);
+      sfx.point(us);
       if (d.res === 'game' && m.tb) setTimeout(() => mode === 'play' && say('Tie-break', 'Até 7 pontos'), 2000);
       board();
     }
@@ -118,7 +118,7 @@
   function help(from) {
     helpFrom = from;
     const k = touch() ? [['Direcional', 'Anda e mira'], ['Bater', 'Golpe normal, voleio e saque'], ['Lob', 'Por cima dos rivais que estão na rede'], ['Smash', 'Bola alta com força. Em bola baixa, deixadinha']]
-      : [['Setas ou WASD', 'Anda e mira'], ['Espaço ou J', 'Golpe normal, voleio e saque'], ['K', 'Lob, por cima dos rivais que estão na rede'], ['L', 'Smash em bola alta. Em bola baixa, deixadinha'], ['P', 'Pausa']];
+      : [['Setas ou WASD', 'Anda e mira'], ['Espaço ou J', 'Golpe normal, voleio e saque'], ['K', 'Lob, por cima dos rivais que estão na rede'], ['L', 'Smash em bola alta. Em bola baixa, deixadinha'], ['C', 'Troca a câmera'], ['P', 'Pausa']];
     $('keys').innerHTML = k.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
     setMode('help');
   }
@@ -127,17 +127,22 @@
   $('pause').onclick = () => setMode('paused'); $('resume').onclick = () => { audio(); setMode('play'); };
   $('quit').onclick = $('tomenu').onclick = demo; $('again').onclick = () => { audio(); start(cfg); };
   $('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? 'Som desligado' : 'Som ligado'; $('mute').blur(); };
+  let vista = 0;
+  function camera(v) { vista = (v || 0) % scene.vistas.length; scene.vista(vista); $('cam').textContent = 'Câmera: ' + scene.vistas[vista]; setInput(); }
+  function proxima() { camera(vista + 1); store.set(KEY + '-camera', vista); }
+  $('cam').onclick = () => { proxima(); $('cam').blur(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') setMode('paused'); });
 
   // ---------- Comandos ----------
   const dirs = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
   const shots = { Space: 'drive', KeyJ: 'drive', KeyK: 'lob', KeyL: 'smash' };
   const down = new Set();
-  let stick = { x: 0, z: 0 }, active = null;
+  let stick = { x: 0, z: 0 }, active = null, deitada = false;
   function setInput() {
     const h = c => Object.keys(dirs).some(k => dirs[k] === c && down.has(k)) ? 1 : 0;
     const x = h('r') - h('l') + stick.x, z = h('d') - h('u') + stick.z, n = Math.max(1, Math.hypot(x, z));
-    if (game) { game.input.x = x / n; game.input.z = z / n; }
+    deitada = !!scene && scene.lado();      // com a quadra deitada, a direita da tela é o fundo dos rivais
+    if (game) { game.input.x = (deitada ? z : x) / n; game.input.z = (deitada ? -x : z) / n; }
   }
   function press(id, type) { if (mode !== 'play') return; active = id; game.press(type); }
   function release(id) { if (active !== id) return; active = null; if (mode === 'play') game.release(); }
@@ -155,6 +160,7 @@
       return;
     }
     if (mode !== 'play') return;
+    if (e.code === 'KeyC') { if (!e.repeat) proxima(); return; }
     if (dirs[e.code]) { down.add(e.code); setInput(); e.preventDefault(); document.body.classList.remove('touch'); }
     if (shots[e.code]) { e.preventDefault(); document.body.classList.remove('touch'); if (!e.repeat) press(e.code, shots[e.code]); }
   });
@@ -187,6 +193,7 @@
     const dt = Math.min(0.1, (t - last) / 1000 || 0); last = t;
     const on = mode === 'play' || mode === 'menu';
     if (on) {
+      if (deitada !== scene.lado()) setInput();
       slow = game.phase === 'dead' && game.phaseT < 0.35 ? 0.45 : 1;   // câmera lenta no fim do ponto
       acc += dt * slow;
       while (acc >= Padel.DT) { acc -= Padel.DT; game.step(); if (mode === 'end') break; }
@@ -206,11 +213,11 @@
       const p = document.querySelector('#form p'); p.textContent = window.THREE ? 'Seu navegador não conseguiu abrir o 3D. Ative a aceleração de hardware ou tente outro navegador.' : 'O 3D não carregou. Confira a internet e recarregue a página.';
       $('play').disabled = true; return;
     }
-    window.cenaInfo = scene.info;
+    window.cenaInfo = scene.info; camera(d && d.vista != null ? d.vista : store.get(KEY + '-camera'));
     if (d && d.match && d.match.winner < 0) { start(c, d.match); setMode('paused'); } else demo();
     requestAnimationFrame(frame);
   }
   const hot = window.claude && window.claude.hot;
-  if (hot && hot.snapshot) hot.snapshot(() => (mode === 'play' || mode === 'paused') ? { cfg, match: game.m } : { cfg: readForm() });
+  if (hot && hot.snapshot) hot.snapshot(() => (mode === 'play' || mode === 'paused') ? { cfg, vista, match: game.m } : { cfg: readForm(), vista });
   if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
 }
