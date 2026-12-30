@@ -27,22 +27,25 @@ for (let i = 0; i < 5; i++) game(m, 1);
 assert.equal(game(m, 1), 'set'); assert.equal(m.winner, -1);
 console.log('placar ok');
 
-// Partidas: demo (4 do computador) e com uma "pessoa" simulada que aperta o golpe na hora
-function play(cfg, bot) {
-  const why = {}, types = {}; let shots = 0, pts = 0, over = false, hits = 0, mine = 0;
+// Partidas inteiras em cada categoria, com quatro tipos de jogador no lugar da pessoa:
+// computador = os quatro são do jogo; craque = sempre bate na hora certa;
+// bom = falha em 12% das bolas; amador = se atrasa ou perde a hora em 30%
+function play(cfg, erra) {
+  const why = {}, types = {}; let shots = 0, pts = 0, over = false, mine = 0, atraso = 0.4, visto = null;
   const g = P.createGame(cfg, (e, d) => {
     if (e === 'point') { why[d.why] = (why[d.why] || 0) + 1; shots += d.shots; pts++; }
     if (e === 'fault') why[d.why] = (why[d.why] || 0) + 1;
-    if (e === 'hit') { types[d.type] = (types[d.type] || 0) + 1; hits++; if (!d.id) mine++; }
+    if (e === 'hit') { types[d.type] = (types[d.type] || 0) + 1; if (!d.id) mine++; }
     if (e === 'over') over = true;
   });
   let n = 0;
   while (!over && n++ < 120 * 60 * 60) {
-    if (bot) {
+    if (!cfg.demo) {
       if (g.phase === 'serve' && g.server === 0) { if (!g.charging) g.press('drive'); else if (g.charge > 0.7) g.release(); }
       const p = g.players[0];
-      if (g.phase === 'rally' && p.plan && !p.arm && p.plan.t - g.t < 0.4) {
-        g.input.x = Math.random() * 2 - 1; g.press(p.plan.y > 1.8 ? 'smash' : Math.random() < 0.3 ? 'lob' : 'drive');
+      if (g.phase === 'rally' && p.plan && !p.arm && g.rally.last !== 0) {
+        if (visto !== g.shots) { visto = g.shots; const r = Math.random(); atraso = r < erra * 0.4 ? -9 : r < erra ? 0.02 : 0.4; }
+        if (p.plan.t - g.t < atraso) { g.input.x = Math.random() * 2 - 1; g.press(p.plan.y > 1.8 ? 'smash' : Math.random() < 0.3 ? 'lob' : 'drive'); }
       }
       if (!p.arm) g.input.x = 0;
     }
@@ -52,14 +55,19 @@ function play(cfg, bot) {
   assert(over, 'partida não terminou: ' + g.phase);
   return { why, types, shots, pts, win: g.m.winner, min: n / 7200, mine, won: g.m.stats.points[0] };
 }
-for (const bot of [false, true]) for (const level of ['facil', 'medio', 'dificil']) {
-  const a = { why: {}, types: {}, shots: 0, pts: 0, w: 0, min: 0, mine: 0, won: 0 }, N = 12;
+const N = +process.argv[2] || 8, so = process.argv[3], tabela = {};
+assert.equal(P.CATS.length, 6); assert.equal(P.catIndex('dificil'), 3); assert.equal(P.catIndex('primeira'), 5); assert.equal(P.catIndex(undefined), 0);
+for (const { id } of P.CATS) if (!so || so === id) for (const quem of ['computador', 'craque', 'bom', 'amador']) {
+  const a = { why: {}, types: {}, shots: 0, pts: 0, w: 0, min: 0, mine: 0, won: 0 };
   for (let i = 0; i < N; i++) {
-    const r = play({ level, length: 'rapida', demo: !bot, assist: true, side: i % 2 ? 'esquerda' : 'direita' }, bot);
+    const r = play({ level: id, length: 'rapida', demo: quem === 'computador', assist: true, side: i % 2 ? 'esquerda' : 'direita' }, { bom: 0.12, amador: 0.3 }[quem] || 0);
     for (const k of ['why', 'types']) for (const x in r[k]) a[k][x] = (a[k][x] || 0) + r[k][x];
     for (const k of ['shots', 'pts', 'min', 'mine', 'won']) a[k] += r[k];
     a.w += r.win === 0;
   }
-  console.log(bot ? 'pessoa' : 'demo', level, 'golpes/ponto', (a.shots / a.pts).toFixed(1), 'pontos time0', (100 * a.won / a.pts).toFixed(0) + '%', 'vitórias', a.w + '/' + N, 'min', (a.min / N).toFixed(1), 'meus golpes/ponto', (a.mine / a.pts).toFixed(1));
-  console.log('  ', JSON.stringify(a.why), JSON.stringify(a.types));
+  (tabela[quem] = tabela[quem] || []).push(a.won / a.pts);
+  console.log(id.padEnd(9), quem.padEnd(10), 'pontos da pessoa', (100 * a.won / a.pts).toFixed(0) + '%', ' vitórias', (100 * a.w / N).toFixed(0) + '%', ' golpes/ponto', (a.shots / a.pts).toFixed(1), ' min', (a.min / N).toFixed(1));
+  if (process.env.DETALHE) console.log('  ', JSON.stringify(a.why), JSON.stringify(a.types));
 }
+// a Primeira tem de ser bem mais difícil que a Sexta (o craque não entra: quase não erra, e em poucas partidas a sorte pesa)
+if (!so) for (const q of ['bom', 'amador']) assert(tabela[q][5] < tabela[q][0] - 0.15, q + ': categorias sem diferença');

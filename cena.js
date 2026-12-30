@@ -127,7 +127,7 @@ function criarCena(canvas) {
   });
   const comLetras = lona(2048, true), lisa = lona(512); lisa.wrapS = T.RepeatWrapping;
   const cerca = (w, map, x, z, ry) => { const o = add(new T.PlaneGeometry(w, 2.4), new T.MeshLambertMaterial({ map }), x, 1.2, z, null, 0); o.rotation.y = ry; o.receiveShadow = false; if (map === lisa) { const u = o.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, u.getX(i) * w / 6); } };
-  cerca(24, comLetras, 0, -15, 0);
+  cerca(24, comLetras, 0, -15, 0); cerca(24, comLetras, 0, 15, Math.PI);
   for (const q of [-1, 1]) { cerca(24, comLetras, q * 12, -3, -q * Math.PI / 2); cerca(24, lisa, q * 12, 21, -q * Math.PI / 2); }
 
   // Piso azul com areia e linhas
@@ -292,13 +292,14 @@ function criarCena(canvas) {
       const base = p.team ? 0 : Math.PI, gp = golpe(g, p, i), at = Math.atan2(B.x - p.x, B.z - p.z);
       let dif = at - base; dif = Math.atan2(Math.sin(dif), Math.cos(dif));
       const serving = (g.phase === 'ready' || g.phase === 'serve') && p.id === g.server;
-      const want = base + (serving ? 0 : Math.max(-0.45, Math.min(0.45, dif * 0.5)) * (gp && Math.abs(gp.u) < 0.35 ? 0.3 : 1));
+      const festa = (g.phase === 'dead' || g.phase === 'over') && g.fest === p.team && g.phaseT > 0.45, perto = festa && antes.endsWith('festa');
+      const want = base + (serving || perto ? 0 : Math.max(-0.45, Math.min(0.45, dif * 0.5)) * (gp && Math.abs(gp.u) < 0.35 ? 0.3 : 1));
       giro[i] = ease(giro[i], want, 7, dt);
       const pulo = gp && gp.tipo === 'over' && gp.bola.y > 2.2 ? (gp.bola.y - 2.2) * Math.exp(-((gp.u / 0.17) ** 2)) : 0;
       const quica = serving && !g.toServe && !g.charging;
       atletas[i].update({
         x: p.x, z: p.z, vx: p.vx, vz: p.vz, yaw: giro[i], dt, golpe: gp, pulo, atento: g.phase === 'rally' || g.phase === 'serve',
-        olhar: olho.set(B.x, B.y, B.z), festa: (g.phase === 'dead' || g.phase === 'over') && g.fest === p.team && g.phaseT > 0.45,
+        olhar: perto ? olho.copy(cam.position) : olho.set(B.x, B.y, B.z), festa,
         maoEsq: serving && (quica || g.charging) ? mao.set(B.x, Math.max(0.8, B.y) + (quica ? 0.06 : -0.04), B.z) : null
       });
     });
@@ -338,28 +339,57 @@ function criarCena(canvas) {
   const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
   // ---------- Câmeras ----------
-  const VISTAS = ['TV', 'Jogador', 'Canto', 'Lateral', 'De cima'];
+  const VISTAS = ['Dinâmica', 'TV', 'Jogador', 'Canto', 'Lateral', 'De cima'], DIN = 0, TV = 1, JOG = 2, CANTO = 3, LADO = 4, CIMA = 5;
   const tan = f => Math.tan(f * Math.PI / 360);
   const alvoP = new T.Vector3(), alvoL = new T.Vector3(), deP = new T.Vector3(), deL = new T.Vector3(), olhaP = new T.Vector3();
   let vista = 0, antes = '', passo = 1, deF = 42, foco = 0, jx = 0, jz = 12, jy = 1;
-  const lado = () => vista === 3 || (vista === 4 && !portrait);     // quadra deitada na tela
+  const lado = () => vista === LADO || (vista === CIMA && !portrait);     // quadra deitada na tela
+  // Câmera dinâmica: fica do lado da sua dupla e muda distância, altura e zoom conforme a jogada
+  const din = { x: 0, y: 4, z: 14, lx: 0, ly: 1, lz: 0, f: 46, novo: true }, alvoD = {};
+  let tranco = 0;
+  function dinamica(g, dt, now) {
+    const h = g.players[0], n = g.players[1], B = g.ball, a = alvoD, pe = portrait;
+    if ((g.phase === 'dead' || g.phase === 'over') && g.fest >= 0 && g.phaseT > 0.5) {
+      // fim do ponto: corta para quem ganhou, de frente
+      const p = g.players[g.rally && g.rally.last === g.fest ? g.rally.lastPlayer : g.fest ? 2 : 0], s = p.team ? 1 : -1, d = pe ? 4.6 : 3.5, gira = still.matches ? 0 : (g.phaseT - 0.5) * 0.12;
+      alvoP.set(Math.max(-4.6, Math.min(4.6, p.x + (p.x > 0 ? -1 : 1) * (0.9 + gira))), 1.45, p.z + s * (d - gira)); alvoL.set(p.x, pe ? 1.3 : 1.7, p.z);
+      din.novo = true; return ['festa', 40];
+    }
+    const alto = Math.max(0, Math.min(4, B.y - 2.2)), saque = g.phase === 'ready' || g.phase === 'serve';
+    if (saque && g.server === 0) {       // seu saque: baixa, por cima do ombro
+      a.x = h.x * 0.86; a.y = pe ? 2.7 : 2.25; a.z = h.z + (pe ? 5 : 3.9); a.lx = h.x * 0.25 - g.serveSide * 1.1; a.ly = 1; a.lz = h.z - 9; a.f = pe ? 62 : 48;
+    } else {
+      // o ponto mais recuado da jogada manda na distância: perto na rede, longe no fundo
+      const fundo = Math.max(h.z, n.z * 0.85, B.z > 0 ? B.z * 0.95 : 0), rede = 1 - Math.min(1, Math.max(0, (fundo - 3) / 4.5));
+      a.x = pe ? h.x * 0.8 + B.x * 0.06 : h.x * 0.5 + B.x * 0.18 + n.x * 0.08; a.y = (pe ? 4.3 : 3.7) - rede * 0.6 + alto * 0.55; a.z = fundo + (pe ? 6.8 : 6.2) + alto * 0.55;
+      a.lx = pe ? h.x * 0.62 + B.x * 0.2 : h.x * 0.24 + B.x * 0.34; a.ly = 0.5 + alto * 0.5; a.lz = fundo - 7.5; a.f = (pe ? 62 : 48) - rede * 4;
+    }
+    a.x = Math.max(-4.5, Math.min(4.5, a.x));
+    for (const k of ['x', 'y', 'z', 'lx', 'ly', 'lz', 'f']) din[k] = din.novo ? a[k] : ease(din[k], a[k], k === 'z' || k === 'y' ? 2.6 : 3.4, dt);
+    din.novo = false; tranco = Math.max(0, tranco - dt * 3.2);
+    const t = still.matches ? 0 : tranco * tranco * 0.09;
+    alvoP.set(din.x + Math.sin(now * 71) * t, din.y + Math.sin(now * 93) * t, din.z); alvoL.set(din.lx, din.ly, din.lz);
+    return ['jogo', din.f - tranco * 3];
+  }
   function camera(g, dt, menu, now) {
-    const h = g.players[0], B = g.ball, as = cam.aspect; let fov;
+    const h = g.players[0], B = g.ball, as = cam.aspect; let fov, cena = '';
     camX = ease(camX, h.x * 0.32 + B.x * 0.12, 3.5, dt);
     foco = ease(foco, Math.max(-5, Math.min(5, h.z * 0.4 + B.z * 0.6)), 3, dt);
     jx = ease(jx, h.x, 5, dt); jz = ease(jz, Math.min(14.5, Math.max(h.z + (portrait ? 5.6 : 4.4), B.z + 2.8)), 4, dt); jy = ease(jy, Math.max(0, Math.min(3, B.y - 2)), 3, dt);
     if (menu) {
       const a = still.matches ? 0 : Math.sin(now * 0.15);
       fov = portrait ? 58 : 46; alvoP.set(2.6 + a * 1.2, 2.7, 9.6); alvoL.set(portrait ? 0.4 : -2.4, 0.9, -1);
-    } else if (vista === 1) {          // atrás de você
+    } else if (vista === DIN) {
+      [cena, fov] = dinamica(g, dt, now);
+    } else if (vista === JOG) {        // atrás de você
       fov = portrait ? 64 : 50; alvoP.set(jx * 0.9, portrait ? 3.5 : 2.75, jz); alvoL.set(jx * 0.55 + B.x * 0.15, 0.75 + jy * 0.45, jz - 9);
-    } else if (vista === 2) {          // canto da quadra
+    } else if (vista === CANTO) {      // canto da quadra
       fov = 40; const d = Math.max(16.5, 8.2 / (tan(fov) * as));
       alvoP.set(d * 0.5 + camX * 0.5, 0.6 + d * 0.36, d * 0.76); alvoL.set(-0.5 + camX * 0.6, 0.2, 0.4);
-    } else if (vista === 3) {          // de lado, como nas transmissões
+    } else if (vista === LADO) {       // de lado, como nas transmissões
       fov = 34; const d = portrait ? 5.4 / (tan(fov) * as) : Math.max(10.5, 8.9 / (tan(fov) * as)), z = portrait ? foco : foco * 0.32;
       alvoP.set(5 + d * 0.92, 1.2 + d * 0.33, z); alvoL.set(0, portrait ? 0.6 : 2, z);
-    } else if (vista === 4) {          // de cima
+    } else if (vista === CIMA) {       // de cima
       fov = 34; const d = portrait ? Math.max(12.9 / tan(fov), 5.8 / (tan(fov) * as)) : Math.max(6.2 / tan(fov), 10.8 / (tan(fov) * as));
       portrait ? alvoP.set(0, d, d * 0.17) : alvoP.set(d * 0.17, d, 0); alvoL.set(0, 0, 0);
     } else if (portrait) {
@@ -368,14 +398,15 @@ function criarCena(canvas) {
       fov = 40; const d = Math.max(9.2, 6.1 / (tan(fov) * as)); alvoP.set(camX, 2.7 + d * 0.46, 8.2 + d * 0.93); alvoL.set(camX * 0.6, 0.35, 1);
     }
     // troca de câmera: um movimento curto em vez de um corte
-    const qual = menu ? 'menu' : vista + (portrait ? 'p' : '');
-    if (qual !== antes) { passo = !antes || antes === 'menu' || menu || still.matches ? 1 : 0; antes = qual; deP.copy(cam.position); deL.copy(olhaP); deF = cam.fov; }
+    const qual = menu ? 'menu' : vista + (portrait ? 'p' : '') + cena;
+    if (menu || vista !== DIN) din.novo = true;
+    if (qual !== antes) { passo = !antes || antes === 'menu' || menu || still.matches || cena === 'festa' || antes.endsWith('festa') ? 1 : 0; antes = qual; deP.copy(cam.position); deL.copy(olhaP); deF = cam.fov; }
     passo = Math.min(1, passo + dt / 0.55); const k = passo * passo * (3 - 2 * passo);
     cam.position.lerpVectors(deP, alvoP, k); olhaP.lerpVectors(deL, alvoL, k); cam.fov = deF + (fov - deF) * k; cam.lookAt(olhaP);
     // no celular em pé, sobe a imagem para os botões não cobrirem a quadra
-    if (portrait && !menu && vista) cam.setViewOffset(w0, h0, 0, h0 * (vista === 4 ? 0.035 : 0.1), w0, h0); else cam.clearViewOffset();
+    if (portrait && !menu && vista !== TV && cena !== 'festa') cam.setViewOffset(w0, h0, 0, h0 * (vista === CIMA ? 0.035 : 0.1), w0, h0); else cam.clearViewOffset();
     cam.updateProjectionMatrix();
-    const fora = cam.position.x > 5.2 && !(vista === 4 && !menu), atras = cam.position.z > 10.1;
+    const fora = cam.position.x > 5.2 && !(vista === CIMA && !menu), atras = cam.position.z > 10.1;
     paredes.dir.visible = paredes.luzDir.visible = !fora; paredes.perto.visible = !atras; paredes.quina.visible = !(fora && atras);
   }
 
@@ -439,5 +470,5 @@ function criarCena(canvas) {
     camera(g, dt, menu, now);
     ren.render(sc, cam);
   }
-  return { draw, puff, carga: () => atletas || falhou ? 1 : progresso * 0.99, info: () => ({ calls: ren.info.render.calls, tris: ren.info.render.triangles, ratio }), vistas: VISTAS, vista: v => { vista = v; }, lado };
+  return { draw, puff, carga: () => atletas || falhou ? 1 : progresso * 0.99, info: () => ({ calls: ren.info.render.calls, tris: ren.info.render.triangles, ratio }), vistas: VISTAS, vista: v => { vista = v; }, lado, tranco: v => { tranco = v; } };
 }

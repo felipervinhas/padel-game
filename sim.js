@@ -11,11 +11,19 @@
   const BACK_TOP = 4;
   const sideGlass = (z, y) => { const a = Math.abs(z); return a > 8 ? y < 3 : a > 6 ? y < 2 : false; };
 
-  const LEVELS = {
-    facil: { speed: 3.5, react: 0.34, sd: 0.7, power: 0.3, brain: 0.35, miss: 0.24 },
-    medio: { speed: 4.0, react: 0.24, sd: 0.55, power: 0.55, brain: 0.65, miss: 0.25 },
-    dificil: { speed: 4.5, react: 0.16, sd: 0.42, power: 0.85, brain: 0.95, miss: 0.22 }
-  };
+  // Categorias, da mais fácil para a mais difícil. speed = corrida (m/s), react = demora para reagir (s),
+  // sd = imprecisão, power = força, brain = escolha do lado vazio, miss = chance de errar feio,
+  // canto = o quanto abre a bola, mao = imprecisão da pessoa (a pressão aumenta com a categoria)
+  const CATS = [
+    { id: 'sexta', nome: 'Sexta', speed: 3.3, react: 0.38, sd: 0.75, power: 0.25, brain: 0.25, miss: 0.25, canto: 3.2, mao: 0.24 },
+    { id: 'quinta', nome: 'Quinta', speed: 3.6, react: 0.32, sd: 0.62, power: 0.45, brain: 0.45, miss: 0.19, canto: 3.4, mao: 0.28 },
+    { id: 'quarta', nome: 'Quarta', speed: 3.9, react: 0.27, sd: 0.52, power: 0.65, brain: 0.65, miss: 0.13, canto: 3.6, mao: 0.32 },
+    { id: 'terceira', nome: 'Terceira', speed: 4.2, react: 0.21, sd: 0.42, power: 0.85, brain: 0.82, miss: 0.08, canto: 3.9, mao: 0.39 },
+    { id: 'segunda', nome: 'Segunda', speed: 4.5, react: 0.16, sd: 0.33, power: 1.05, brain: 0.95, miss: 0.045, canto: 4.1, mao: 0.47 },
+    { id: 'primeira', nome: 'Primeira', speed: 4.8, react: 0.11, sd: 0.25, power: 1.25, brain: 1, miss: 0.02, canto: 4.3, mao: 0.56 }
+  ];
+  const ANTIGOS = { facil: 'quinta', medio: 'quarta', dificil: 'terceira' };     // nomes de antes, em partidas guardadas
+  const catIndex = id => Math.max(0, CATS.findIndex(c => c.id === (ANTIGOS[id] || id)));
   const LENGTHS = { rapida: { games: 3, sets: 1 }, set: { games: 6, sets: 1 }, completa: { games: 6, sets: 2 } };
 
   // ---------- Bola ----------
@@ -138,7 +146,7 @@
   function createGame(cfg, emit, savedMatch) {
     emit = emit || (() => {});
     const m = savedMatch || newMatch(cfg);
-    const lvl = LEVELS[cfg.level] || LEVELS.medio, mate = LEVELS[cfg.level === 'dificil' ? 'dificil' : 'medio'];
+    const cat = catIndex(cfg.level), lvl = CATS[cat], mate = CATS[Math.max(2, cat)];     // Nico joga na Quarta, ou na sua categoria se for mais alta
     const humanLane = cfg.side === 'esquerda' ? -1 : 1;
     const mk = (id, team, home, skill, human) => ({
       id, team, home, lane: home, skill, human, x: home * 2.4, z: (team ? -1 : 1) * 7.5, vx: 0, vz: 0,
@@ -319,14 +327,15 @@
       const oppNet = opp.filter(o => Math.abs(o.z) < 5).length, rnd = Math.random();
       const stretch = Math.max(0, Math.hypot(B.x - p.x, B.z - p.z) - 0.95);
       const pace = Math.hypot(B.vx, B.vz), hard = 0.5 + stretch * 1.5 + pace * 0.06 + (B.y < 0.45 ? 0.5 : 0) + g.shots * 0.06;
-      const sd = k.sd * (1 + stretch) * (Math.random() < k.miss * hard ? 6 : 1);
-      let type = 'drive', power = clamp(k.power + (Math.random() - 0.5) * 0.4, 0.1, 1), depth = Math.random();
+      const cansa = Math.max(0, g.shots - 12) * 0.009;      // troca longa: alguém acaba errando
+      const sd = k.sd * (1 + stretch) + (Math.random() < k.miss * hard + cansa ? 3.4 : 0);
+      let type = 'drive', power = clamp(k.power + (Math.random() - 0.5) * 0.4, 0.1, 1.4), depth = Math.random();
       if (B.y > 1.75) { type = az < 5.5 && rnd < 0.4 + k.power * 0.5 ? 'smash' : 'drive'; }
       else if (oppNet && az > 4.5) { type = rnd < 0.5 ? 'lob' : 'drive'; if (type === 'drive') depth = Math.random() * 0.3; }
       else if (!oppNet && az < 4.5 && rnd < 0.12 * (1 + k.brain)) type = 'smash';
       let tx = 0, bv = -9;
       for (let i = 0; i < 5; i++) {
-        const c = (Math.random() * 2 - 1) * 3.7;
+        const c = (Math.random() * 2 - 1) * k.canto;
         const val = Math.min(...opp.map(o => Math.abs(o.x - c))) * k.brain + Math.random() * 2 * (1 - k.brain) + 0.3 * Math.random();
         if (val > bv) { bv = val; tx = c; }
       }
@@ -335,11 +344,10 @@
     function humanShot(p) {
       const a = p.arm, i = g.input;
       const reach = Math.hypot(B.x - p.x, B.z - p.z), stretch = Math.max(0, reach - 1);
-      const base = { facil: 0.24, medio: 0.34, dificil: 0.44 }[cfg.level] || 0.34;
       const late = a.late ? 0.18 : 0;
       const power = clamp(0.3 + (g.t - a.t0) * 1.1, 0.3, 1) * (a.late ? 0.8 : 1);
       emit('timing', { late: !!a.late, good: !a.late && stretch < 0.1 });
-      strike(p, a.type, i.x ? i.x * 3.9 : clamp(-B.x * 0.4, -1.5, 1.5), i.z < -0.3 ? 1 : i.z > 0.3 ? 0 : 0.6, power, base + stretch * 0.5 + late);
+      strike(p, a.type, i.x ? i.x * 3.9 : clamp(-B.x * 0.4, -1.5, 1.5), i.z < -0.3 ? 1 : i.z > 0.3 ? 0 : 0.6, power, lvl.mao + stretch * 0.5 + late + Math.max(0, g.shots - 12) * 0.012);
     }
 
     function doServe(p, aim, power, sd) {
@@ -476,6 +484,6 @@
     return g;
   }
 
-  root.Padel = { createGame, newMatch, addPoint, server, pointLabels, solve, stepBall, sideGlass, DT, W, L, SL, netH };
+  root.Padel = { CATS, catIndex, createGame, newMatch, addPoint, server, pointLabels, solve, stepBall, sideGlass, DT, W, L, SL, netH };
   if (typeof module !== 'undefined') module.exports = root.Padel;
 })(typeof window !== 'undefined' ? window : globalThis);

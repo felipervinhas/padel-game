@@ -75,7 +75,7 @@
       else if (d.type === 'wall') { sfx[d.d](); scene.puff(b.x, b.y, b.z, Math.abs(b.x) > 4.9 ? 'x' : 'z'); }
       else if (d.type === 'net' || d.type === 'cord') sfx.net();
     }
-    if (e === 'hit') { d.type === 'smash' ? sfx.smash() : sfx.hit(d.power); }
+    if (e === 'hit') { d.type === 'smash' ? (sfx.smash(), scene.tranco(1)) : sfx.hit(d.power); }
     if (mode !== 'play') return;
     if (e === 'fault') say(d.why, d.why.startsWith('Let') ? '' : 'Segundo saque');
     if (e === 'point') {
@@ -91,6 +91,16 @@
     if (e === 'over') finish();
   }
 
+  // ---------- Ranking: vitórias por categoria, guardadas neste aparelho ----------
+  const CATS = Padel.CATS; let vit = {};
+  const melhor = () => { let i = CATS.length - 1; while (i >= 0 && !vit[CATS[i].id]) i--; return i; };
+  function ranking() {
+    const b = melhor();
+    $('rank').textContent = b < 0 ? 'Vença para entrar no ranking' : `Seu ranking: ${CATS[b].nome}`;
+    document.querySelectorAll('input[name=level]').forEach(i => { i.parentNode.classList.toggle('venceu', !!vit[i.value]); i.title = vit[i.value] ? `Vitórias: ${vit[i.value]}` : ''; });
+  }
+  const marca = i => { const e = document.querySelector(`input[name=level][value=${CATS[i].id}]`); if (e) e.checked = true; };
+
   // ---------- Telas ----------
   function readForm() {
     const v = n => document.querySelector(`input[name=${n}]:checked`).value;
@@ -102,22 +112,27 @@
     const inGame = m === 'play' || m === 'paused' || m === 'end' || (m === 'help' && helpFrom === 'paused');
     show('score', inGame); show('top', m === 'play'); show('touch', m === 'play');
     if (m !== 'play') { show('hint', false); show('bar', false); lastHint = null; $('msg').classList.remove('on'); clearInput(); }
-    const f = { menu: 'play', help: 'back', paused: 'resume', end: 'again' }[m];
+    const f = { menu: 'play', help: 'back', paused: 'resume', end: $('next').hidden ? 'again' : 'next' }[m];
     if (f) $(f).focus({ preventScroll: true }); else document.activeElement && document.activeElement.blur();
   }
-  function demo() { game = Padel.createGame({ level: 'medio', length: 'completa', demo: true }, onEvent); setMode('menu'); }
-  function start(c, saved) { cfg = c; game = null; game = Padel.createGame(c, onEvent, saved); board(); setMode('play'); }
+  function demo() { ranking(); game = Padel.createGame({ level: 'terceira', length: 'completa', demo: true }, onEvent); setMode('menu'); }
+  function start(c, saved) { cfg = Object.assign({}, c, { level: CATS[Padel.catIndex(c.level)].id }); c = cfg; $('pcat').textContent = `${CATS[Padel.catIndex(c.level)].nome} categoria. A partida está parada.`; game = null; game = Padel.createGame(c, onEvent, saved); board(); setMode('play'); }
   function finish() {
     const m = game.m, s = m.stats, w = m.winner === 0;
     $('et').textContent = w ? 'Vocês venceram!' : 'Vitória dos rivais';
-    $('es').textContent = 'Placar: ' + m.history.map(h => h.join(' a ')).join(', ') + '.';
+    const c = Padel.catIndex(cfg.level), antes = melhor(), sobe = w && c + 1 < CATS.length;
+    if (w) { vit[cfg.level] = (vit[cfg.level] || 0) + 1; store.set(KEY + '-ranking', vit); }
+    $('es').textContent = `${CATS[c].nome} categoria, placar ${m.history.map(h => h.join(' a ')).join(', ')}.`;
+    $('subiu').textContent = c === CATS.length - 1 ? 'Você venceu na Primeira, a categoria mais alta!' : `${antes < 0 ? 'Você entrou no ranking' : 'Seu ranking subiu'}: ${CATS[c].nome} categoria.`;
+    show('subiu', w && c > antes); show('next', sobe); $('again').classList.toggle('alt', sobe);
+    if (sobe) $('next').textContent = `Jogar na ${CATS[c + 1].nome}`;
     $('stats').innerHTML = [['', 'Vocês', 'Rivais'], ['Pontos ganhos', ...s.points], ['Bolas vencedoras', ...s.winners], ['Erros', ...s.errors], ['Maior troca de bola', s.longest + ' golpes', '']]
       .map(r => `<tr>${r[2] === '' && r[0] ? `<td>${r[0]}</td><td colspan="2">${r[1]}</td>` : r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
     setMode('end');
   }
   function help(from) {
     helpFrom = from;
-    const k = touch() ? [['Direcional', 'Anda e mira'], ['Bater', 'Golpe normal, voleio e saque'], ['Lob', 'Por cima dos rivais que estão na rede'], ['Smash', 'Bola alta com força. Em bola baixa, deixadinha']]
+    const k = touch() ? [['Arraste o dedo', 'Anda e mira, em qualquer lugar da tela'], ['Bater', 'Golpe normal, voleio e saque'], ['Lob', 'Por cima dos rivais que estão na rede'], ['Smash', 'Bola alta com força. Em bola baixa, deixadinha']]
       : [['Setas ou WASD', 'Anda e mira'], ['Espaço ou J', 'Golpe normal, voleio e saque'], ['K', 'Lob, por cima dos rivais que estão na rede'], ['L', 'Smash em bola alta. Em bola baixa, deixadinha'], ['C', 'Troca a câmera'], ['P', 'Pausa']];
     $('keys').innerHTML = k.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
     setMode('help');
@@ -126,10 +141,11 @@
   $('how').onclick = () => help('menu'); $('how2').onclick = () => help('paused'); $('back').onclick = () => setMode(helpFrom);
   $('pause').onclick = () => setMode('paused'); $('resume').onclick = () => { audio(); setMode('play'); };
   $('quit').onclick = $('tomenu').onclick = demo; $('again').onclick = () => { audio(); start(cfg); };
+  $('next').onclick = () => { audio(); const i = Padel.catIndex(cfg.level) + 1; marca(i); cfg.level = CATS[i].id; store.set(KEY, cfg); start(cfg); };
   $('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? 'Som desligado' : 'Som ligado'; $('mute').blur(); };
   let vista = 0;
-  function camera(v) { vista = (v || 0) % scene.vistas.length; scene.vista(vista); $('cam').textContent = 'Câmera: ' + scene.vistas[vista]; setInput(); }
-  function proxima() { camera(vista + 1); store.set(KEY + '-camera', vista); }
+  function camera(v) { vista = Math.max(0, typeof v === 'number' ? v % scene.vistas.length : scene.vistas.indexOf(v)); scene.vista(vista); $('cam').textContent = 'Câmera: ' + scene.vistas[vista]; setInput(); }
+  function proxima() { camera(vista + 1); store.set(KEY + '-camera', scene.vistas[vista]); }
   $('cam').onclick = () => { proxima(); $('cam').blur(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') setMode('paused'); });
 
@@ -147,9 +163,8 @@
   function press(id, type) { if (mode !== 'play') return; active = id; game.press(type); }
   function release(id) { if (active !== id) return; active = null; if (mode === 'play') game.release(); }
   function clearInput() {
-    down.clear(); stick = { x: 0, z: 0 }; active = null; setInput();
+    down.clear(); solta(); active = null; setInput();
     if (game) { game.charging = false; game.charge = 0; const p = game.players[0]; p.arm = null; p.pre = null; }
-    $('stick').firstElementChild.style.transform = '';
     document.querySelectorAll('#btns button').forEach(b => b.classList.remove('on'));
   }
   addEventListener('keydown', e => {
@@ -168,17 +183,23 @@
   addEventListener('blur', () => { if (mode === 'play') clearInput(); });
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.add('touch'); }, true);
   if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
-  const st = $('stick'); let sid = null;
-  const mv = e => {
+  // Andar no toque: o controle nasce onde o dedo encostar, em qualquer lugar da tela fora dos botões,
+  // e vem atrás se o dedo for longe, para a pessoa mudar de direção sem precisar voltar ao centro.
+  const st = $('stick'), RAIO = 46; let sid = null, ox = 0, oy = 0;
+  const solta = () => { sid = null; stick = { x: 0, z: 0 }; st.classList.remove('on'); st.style.transform = ''; st.firstElementChild.style.transform = ''; };
+  const poe = () => { const r = st.offsetWidth / 2; st.style.transform = `translate(${ox - st.offsetLeft - r}px,${oy - st.offsetTop - r}px)`; };
+  addEventListener('pointerdown', e => {
+    if (mode !== 'play' || sid !== null || e.pointerType === 'mouse' || e.target.closest('button')) return;
+    sid = e.pointerId; ox = e.clientX; oy = e.clientY; st.classList.add('on'); poe(); e.preventDefault();
+  });
+  addEventListener('pointermove', e => {
     if (e.pointerId !== sid) return;
-    const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 50, y = (e.clientY - r.top - r.height / 2) / 50;
-    const n = Math.max(1, Math.hypot(x, y)); x /= n; y /= n;
-    st.firstElementChild.style.transform = `translate(${x * 40}px,${y * 40}px)`;
-    stick = Math.hypot(x, y) < 0.2 ? { x: 0, z: 0 } : { x, z: y }; setInput();
-  };
-  const off = e => { if (e.pointerId !== sid) return; sid = null; stick = { x: 0, z: 0 }; st.firstElementChild.style.transform = ''; setInput(); };
-  st.addEventListener('pointerdown', e => { sid = e.pointerId; st.setPointerCapture(sid); mv(e); e.preventDefault(); });
-  st.addEventListener('pointermove', mv); st.addEventListener('pointerup', off); st.addEventListener('pointercancel', off);
+    let x = e.clientX - ox, y = e.clientY - oy; const n = Math.hypot(x, y);
+    if (n > RAIO) { const k = 1 - RAIO / n; ox += x * k; oy += y * k; x -= x * k; y -= y * k; poe(); }
+    st.firstElementChild.style.transform = `translate(${x * 0.8}px,${y * 0.8}px)`;
+    stick = Math.hypot(x, y) < 9 ? { x: 0, z: 0 } : { x: x / RAIO, z: y / RAIO }; setInput();
+  });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (e.pointerId === sid) { solta(); setInput(); } });
   document.querySelectorAll('#btns button').forEach(b => {
     const up = () => { b.classList.remove('on'); release(b.id); };
     b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); b.classList.add('on'); press(b.id, b.dataset.s); e.preventDefault(); });
@@ -205,19 +226,21 @@
 
   function boot(d) {
     const c = (d && d.cfg) || store.get(KEY);
+    vit = Object.assign({}, d && d.vit, store.get(KEY + '-ranking'));
     if (c) {
-      for (const n of ['level', 'length', 'side']) { const i = [...document.querySelectorAll(`input[name=${n}]`)].find(x => x.value === c[n]); if (i) i.checked = true; }
+      marca(Padel.catIndex(c.level));
+      for (const n of ['length', 'side']) { const i = [...document.querySelectorAll(`input[name=${n}]`)].find(x => x.value === c[n]); if (i) i.checked = true; }
       $('assist').checked = c.assist !== false; $('golden').checked = !!c.golden;
     }
     try { scene = criarCena($('cv')); } catch (e) {
       const p = document.querySelector('#form p'); p.textContent = window.THREE ? 'Seu navegador não conseguiu abrir o 3D. Ative a aceleração de hardware ou tente outro navegador.' : 'O 3D não carregou. Confira a internet e recarregue a página.';
       $('play').disabled = true; return;
     }
-    window.cenaInfo = scene.info; camera(d && d.vista != null ? d.vista : store.get(KEY + '-camera'));
+    window.cenaInfo = scene.info; camera(String((d && d.vista) || store.get(KEY + '-camera')));
     if (d && d.match && d.match.winner < 0) { start(c, d.match); setMode('paused'); } else demo();
     requestAnimationFrame(frame);
   }
   const hot = window.claude && window.claude.hot;
-  if (hot && hot.snapshot) hot.snapshot(() => (mode === 'play' || mode === 'paused') ? { cfg, vista, match: game.m } : { cfg: readForm(), vista });
+  if (hot && hot.snapshot) hot.snapshot(() => (mode === 'play' || mode === 'paused') ? { cfg, vit, vista: scene.vistas[vista], match: game.m } : { cfg: readForm(), vit, vista: scene ? scene.vistas[vista] : '' });
   if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
 }
