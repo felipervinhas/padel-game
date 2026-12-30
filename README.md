@@ -1,4 +1,4 @@
-# Bate no vidro
+# PadelSet
 
 Jogo de padel em 3D no navegador, em duplas, contra o computador. Dá para instalar no celular pelo link e jogar sem internet.
 
@@ -11,7 +11,7 @@ Desenvolvido por Felipe R. Vinhas.
 - `jogo.js`: comandos, som e telas
 - `app.js`: botão de instalar, uso sem internet e aviso de versão nova
 - `publicar.mjs`: monta em `dist/` a versão que vai para a internet, com a ficha do app e o `sw.js`
-- `marca.js`, `marca/` e `icones/`: logo e ícones, gerados por `node conversor/marca.mjs`
+- `marca.js`, `marca/` e `icones/`: logo e ícones, gerados por `node conversor/marca.mjs` (o nome do jogo fica lá, em `NOME`)
 - `lib/`: three.js r128 e a fonte Saira Condensed, com as licenças
 - `teste.js`: `node teste.js` confere o placar e simula partidas em cada categoria (`node teste.js 40 primeira` mede uma só)
 - `conversor/`: gera `modelos/` a partir dos originais (que ficam fora do git, por peso)

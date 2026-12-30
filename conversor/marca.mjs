@@ -1,15 +1,16 @@
-// Desenha a marca "Bate no vidro" e gera tudo a partir daqui:  node conversor/marca.mjs
-//   ../index.html       logo da abertura e do menu (entre <!--logo-...--> e <!--/logo-...-->)
+// Desenha a marca e gera tudo a partir daqui:  node conversor/marca.mjs
+//   ../index.html       logo da abertura e do menu (entre <!--logo-...--> e <!--/logo-...-->) e o nome, no <title>
 //   ../marca.js         logo em uma linha, para a lona da quadra
 //   ../marca/*.svg|png  logo solto e imagem que aparece ao mandar o link
 //   ../icones/*.png     ícone do app
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 import opentype from 'opentype.js';
 const AQUI = path.dirname(fileURLToPath(import.meta.url)), RAIZ = path.join(AQUI, '..');
+export const NOME = 'PadelSet';
 export const COR = { quadra: '#1250d6', noite: '#0a1f63', bola: '#e2f41f', vidro: '#9fe8ff', branco: '#ffffff', tinta: '#0b1a4a' };
 const n = v => +v.toFixed(1);
 
-// ---------- Letras: Saira Condensed 800, inclinada, com a bola no lugar do último "o" ----------
+// ---------- Letras: Saira Condensed 800, inclinada, com a bola no fim ----------
 const b = fs.readFileSync(path.join(AQUI, 'node_modules/@fontsource/saira-condensed/files/saira-condensed-latin-800-normal.woff'));
 const fonte = opentype.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), INC = Math.tan(11 * Math.PI / 180);
 const caps = fonte.charToGlyph('H').getBoundingBox().y2 / fonte.unitsPerEm;
@@ -29,18 +30,20 @@ function linha(txt, alt, base, aperto) {
   }
   return { d, fim };
 }
-function monta(linhas, A2, R, base) {           // última linha termina na bola; "linhas" pode ter uma linha menor em cima
-  const embaixo = linha(linhas.at(-1), A2, base, -0.004), bx = embaixo.fim + A2 * 0.087 + R + (A2 / 2) * INC, by = base - A2 / 2;
-  const vidroX = y => bx + R - 5 + (by - y) * INC;                            // a face do vidro, inclinada como as letras
-  let letras = embaixo.d, topo = base - A2;
-  if (linhas[1]) { const alt = 60 * (bx + R - 34) / linha(linhas[0], 60, 0, 0.004).fim, b1 = base - A2 - 24; letras = linha(linhas[0], alt, b1, 0.004).d + letras; topo = b1 - alt; }
-  const y0 = topo - 16, y1 = base + 20, cx = vidroX(by), risco = (g, a, z) => { const t = g * Math.PI / 180; return `M${n(cx + a * Math.cos(t))} ${n(by - a * Math.sin(t))}L${n(cx + z * Math.cos(t))} ${n(by - z * Math.sin(t))}`; };
-  const cost = q => `M${n(bx + q * R * 0.88)} ${n(by - R * 0.38)}Q${n(bx + q * R * 0.2)} ${n(by)} ${n(bx + q * R * 0.88)} ${n(by + R * 0.38)}`;
-  return { caixa: [-6, Math.floor(y0) - 4, Math.ceil(Math.max(cx + 68, vidroX(y0))) + 6, Math.ceil(y1 - y0) + 8], letras, bola: [n(bx), n(by), R], vidro: `M${n(vidroX(y0))} ${n(y0)}L${n(vidroX(y1))} ${n(y1)}`, riscos: risco(46, 32, 66) + risco(8, 24, 62) + risco(-30, 28, 58), costura: cost(-1) + cost(1) };
-}
-const LOGO = monta(['BATE NO', 'VIDR'], 150, 80, 268), PLACA = monta(['BATE NO VIDR'], 150, 80, 200);
+const costura = (x, y, r) => [-1, 1].map(q => `M${n(x + q * r * 0.86)} ${n(y - r * 0.4)}Q${n(x + q * r * 0.2)} ${n(y)} ${n(x + q * r * 0.86)} ${n(y + r * 0.4)}`).join('');
+// Logo: PADEL em cima, SET e a bola embaixo, as duas linhas com a mesma largura
+const LOGO = (() => {
+  const A = 190, R = 84, base = 300, set = linha('SET', A, base, -0.003), larg = set.fim + 14 + 2 * R + 10, alt = 100 * larg / linha('PADEL', 100, 0, -0.003).fim, b1 = base - A - 24;
+  const bola = [n(set.fim + 8 + R + (A / 2) * INC), base - A / 2 + 5, R];
+  return { caixa: [-6, Math.floor(b1 - alt) - 6, Math.ceil(larg + (base - b1 + alt) * INC * 0.5) + 6, Math.ceil(base - b1 + alt) + 14], letras: linha('PADEL', alt, b1, -0.003).d + set.d, bola, costura: costura(...bola) };
+})();
+// Placa: tudo em uma linha, para a lona da quadra
+const PLACA = (() => {
+  const A = 150, R = 66, base = 180, t = linha('PADELSET', A, base, -0.003), bola = [n(t.fim + 14 + R + (A / 2) * INC), base - A / 2 + 2, R];
+  return { caixa: [0, 20, Math.ceil(bola[0] + R) + 6, 172], letras: t.d, bola, costura: costura(...bola) };
+})();
 const [bX, bY, bR] = LOGO.bola, caixa = LOGO.caixa.join(' ');
-export const logo = (letra, vidro) => `<path class="letras" d="${LOGO.letras}" fill="${letra}"/><g class="vd" fill="none" stroke="${vidro}" stroke-width="9" stroke-linecap="round"><path d="${LOGO.vidro}"/><path class="riscos" d="${LOGO.riscos}"/></g><g class="bola"><circle cx="${bX}" cy="${bY}" r="${bR}" fill="${COR.bola}"/><path d="${LOGO.costura}" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/></g>`;
+export const logo = letra => `<path d="${LOGO.letras}" fill="${letra}"/><g class="bola"><circle cx="${bX}" cy="${bY}" r="${bR}" fill="${COR.bola}"/><path d="${LOGO.costura}" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/></g>`;
 
 // ---------- Ícone: a bola amarela batendo no vidro, com o reflexo dela do outro lado ----------
 const bolaIcone = (x, y, r, id) => `<g><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${id})"/><g fill="none" stroke="#fff" stroke-width="${r * 0.11}" stroke-linecap="round" clip-path="url(#c${id})"><path d="M${x - r * 0.98} ${y - r * 0.52}Q${x - r * 0.12} ${y - r * 0.02} ${x - r * 0.72} ${y + r * 0.86}"/><path d="M${x + r * 0.55} ${y - r}Q${x + r * 0.16} ${y - r * 0.06} ${x + r * 1.02} ${y + r * 0.42}"/></g></g>`;
@@ -69,21 +72,18 @@ export function foto(corpo, w, h, saida) {      // desenha no Chrome e fotografa
   execFileSync(CHROME, ['--headless=new', '--hide-scrollbars', '--force-device-scale-factor=1', `--user-data-dir=${path.join(TMP, 'u')}`, `--window-size=${w},${h}`, `--screenshot=${saida}`, 'file:///' + f.replace(/\\/g, '/')], { stdio: 'ignore' });
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv[2] === 'prova') {
-    const s = (a, v, w) => `<svg viewBox="${caixa}" width="${w}">${logo(a, v)}</svg>`, ic = (z, t, r) => `<div style="width:${t}px;height:${t}px;border-radius:${r};overflow:hidden;display:inline-block;margin:8px">${icone(z).replace(/id="(\w+)"/g, `id="$1${t}${z * 100}"`).replace(/url\(#(\w+)\)/g, `url(#$1${t}${z * 100})`)}</div>`;
-    foto(`<div style="display:flex"><div style="background:${COR.quadra};padding:40px;width:600px">${s('#fff', COR.vidro, 500)}<br>${s('#fff', COR.vidro, 150)}</div><div style="background:#fff;padding:40px;width:600px">${s(COR.noite, COR.quadra, 500)}<br>${s(COR.noite, COR.quadra, 150)}</div></div><div style="padding:20px;background:#ddd">${ic(1, 300, '66px')}${ic(.74, 300, '50%')}${ic(1, 120, '27px')}${ic(1, 60, '14px')}${ic(1, 32, '6px')}</div>`, 1200, 860, path.resolve(process.argv[3])); process.exit();
-  }
   const ICONES = path.join(RAIZ, 'icones'), MARCA = path.join(RAIZ, 'marca'); for (const d of [ICONES, MARCA]) fs.mkdirSync(d, { recursive: true });
-  const solto = (a, v) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${caixa}">${logo(a, v)}</svg>`, grava = (f, t) => fs.writeFileSync(f, t.trimEnd() + '\n');
-  grava(path.join(MARCA, 'logo-fundo-escuro.svg'), solto('#fff', COR.vidro)); grava(path.join(MARCA, 'logo-fundo-claro.svg'), solto(COR.noite, COR.quadra)); grava(path.join(MARCA, 'icone.svg'), icone(1));
+  const solto = a => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${caixa}">${logo(a)}</svg>`, grava = (f, t) => fs.writeFileSync(f, t.trimEnd() + '\n');
+  grava(path.join(MARCA, 'logo-fundo-escuro.svg'), solto('#fff')); grava(path.join(MARCA, 'logo-fundo-claro.svg'), solto(COR.noite)); grava(path.join(MARCA, 'icone.svg'), icone(1));
   // "recorte": o Android corta o ícone em círculo ou gota, então o desenho fica menor, com folga em volta
   for (const [nome, z, t] of [['512', 1, 512], ['192', 1, 192], ['apple-180', 1, 180], ['recorte-512', .74, 512]]) foto(`<div style="width:${t}px;height:${t}px">${icone(z)}</div>`, t, t, path.join(ICONES, nome + '.png'));
   const letra = [500, 800].map(p => `@font-face{font-family:S;font-weight:${p};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(RAIZ, `lib/saira-${p}.woff2`)).toString('base64')})}`).join('');
-  foto(`<style>${letra}body{background:linear-gradient(#2f7bff,#0b2f9e);color:#fff;font:500 40px S;position:relative}</style><svg viewBox="0 0 1200 630" style="position:absolute;inset:0"><path d="M0 566L1200 498" stroke="#fff" stroke-width="16"/><path d="M930 0H1200V630H804Z" fill="#9fe0ff" opacity=".28"/><path d="M1130 0H1040L914 630H1004ZM1182 0H1158L1032 630H1056Z" fill="#fff" opacity=".16"/></svg><svg viewBox="${caixa}" width="680" style="position:absolute;left:90px;top:62px">${logo('#fff', COR.vidro)}</svg><p style="position:absolute;left:96px;top:447px;margin:0">Padel em 3D, em duplas. Jogue no navegador.</p>`, 1200, 630, path.join(MARCA, 'compartilhar.png'));
+  foto(`<style>${letra}body{background:linear-gradient(#2f7bff,#0b2f9e);color:#fff;font:500 40px S;position:relative}</style><svg viewBox="0 0 1200 630" style="position:absolute;inset:0"><path d="M0 566L1200 498" stroke="#fff" stroke-width="16"/><path d="M930 0H1200V630H804Z" fill="#9fe0ff" opacity=".28"/><path d="M1130 0H1040L914 630H1004ZM1182 0H1158L1032 630H1056Z" fill="#fff" opacity=".16"/></svg><svg viewBox="${caixa}" width="500" style="position:absolute;left:92px;top:58px">${logo('#fff')}</svg><p style="position:absolute;left:96px;top:456px;margin:0">Padel em 3D, em duplas. Jogue no navegador.</p>`, 1200, 630, path.join(MARCA, 'compartilhar.png'));
   grava(path.join(RAIZ, 'marca.js'), `// Gerado por conversor/marca.mjs: o logo em uma linha, para a lona em volta da quadra.\nconst MARCA_PLACA = ${JSON.stringify(PLACA)};`);
   const pg = path.join(RAIZ, 'index.html'); let h = fs.readFileSync(pg, 'utf8');
   const troca = (m, t) => { const r = new RegExp(`(<!--${m}-->)[\\s\\S]*?(<!--/${m}-->)`); if (!r.test(h)) throw new Error('falta a marca ' + m); h = h.replace(r, (_, a, z) => a + t + z); };
-  const v = logo('var(--letra,#fff)', 'var(--vd,#9fe8ff)');
-  troca('logo-abre', `<svg viewBox="${caixa}" role="img" aria-label="Bate no vidro">${v}</svg>`); troca('logo-menu', `<svg viewBox="${caixa}" role="img" aria-label="Bate no vidro">${v.replace(/ class="\w+"/g, '')}</svg>`);
+  const v = logo('#fff');
+  troca('logo-abre', `<svg viewBox="${caixa}" role="img" aria-label="${NOME}">${v}</svg>`); troca('logo-menu', `<svg viewBox="${caixa}" role="img" aria-label="${NOME}">${v.replace(/ class="\w+"/g, '')}</svg>`);
+  h = h.replace(/<title>.*?<\/title>/, `<title>${NOME}</title>`);          // publicar.mjs lê o nome daqui
   fs.writeFileSync(pg, h); fs.rmSync(TMP, { recursive: true, force: true }); console.log('marca pronta');
 }

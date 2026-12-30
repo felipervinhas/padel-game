@@ -126,7 +126,7 @@ function criarCena(canvas) {
         const m = MARCA_PLACA, k = h * 0.72 / m.caixa[3], cor = '#e6eeff', L = c => new Path2D(c);
         x.save(); x.translate((W0 - m.caixa[2] * k) / 2, h * 0.14); x.scale(k, k); x.translate(-m.caixa[0], -m.caixa[1]);
         x.fillStyle = cor; x.fill(L(m.letras)); x.beginPath(); x.arc(...m.bola, 0, 7); x.fill();
-        x.lineWidth = 9; x.lineCap = 'round'; x.strokeStyle = '#10256b'; x.stroke(L(m.costura)); x.strokeStyle = '#7fc6ee'; x.stroke(L(m.vidro)); x.stroke(L(m.riscos)); x.restore();
+        x.lineWidth = 9; x.lineCap = 'round'; x.strokeStyle = '#10256b'; x.stroke(L(m.costura)); x.restore();
       }
     };
     pinta();
