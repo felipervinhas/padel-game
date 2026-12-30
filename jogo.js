@@ -16,7 +16,8 @@
         noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
         const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       }
-      if (ac.state === 'suspended') ac.resume().catch(() => {});
+      if (ac.state !== 'running') ac.resume().catch(() => {});
+      abreVozes();
     } catch (e) { ac = null; }
   }
   function tone(f, f2, dur, vol, type) {
@@ -44,18 +45,35 @@
     point(us) { tone(us ? 520 : 330, us ? 540 : 320, 0.12, 0.16, 'triangle'); setTimeout(() => tone(us ? 780 : 247, us ? 800 : 240, 0.22, 0.16, 'triangle'), 110); }
   };
 
-  // ---------- Conversa da dupla: balões na tela e a voz do próprio aparelho ----------
+  // ---------- Conversa da dupla: balões na tela e as falas gravadas (sem elas, a voz do próprio aparelho) ----------
   const SONS = ['Som ligado', 'Sem vozes', 'Som desligado'], fala = window.speechSynthesis, ditas = [null, null]; let falas = null, voz = null;
   function achaVoz() {
     const l = fala ? fala.getVoices().filter(v => /^pt/i.test(v.lang)) : [], br = l.filter(v => /BR/i.test(v.lang)), t = br.length ? br : l;
     voz = t.find(v => /daniel|antonio|ant\u00f4nio|felipe|ricardo|thiago/i.test(v.name)) || t.find(v => v.localService) || t[0] || null;
   }
   if (fala) { achaVoz(); fala.addEventListener && fala.addEventListener('voiceschanged', achaVoz); }
-  const cala = () => { try { fala && fala.cancel(); } catch (e) { /* sem voz */ } };
+  // As falas de cada um vêm em um arquivo só; vozes.js diz onde cada uma começa e quanto dura
+  const gravadas = [null, null], baixadas = window.VOZES ? ['voce', 'nico'].map(n => fetch(`vozes/${n}.mp3`).then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); }).catch(() => null)) : [];
+  let abertas = false, tocando = null;
+  function abreVozes() {
+    if (abertas) return; abertas = true;
+    baixadas.forEach((p, i) => p.then(b => b && ac.decodeAudioData(b)).then(b => { gravadas[i] = b || null; }).catch(() => { /* fica a voz do aparelho */ }));
+  }
+  function para() { if (tocando) { try { tocando.s.stop(); } catch (e) { /* já parou */ } tocando = null; } }
+  // Devolve false se a fala não está gravada. Uma voz por vez: a urgente corta a outra; a resposta espera a outra acabar, se faltar pouco
+  function toca(quem, texto, urgente) {
+    const onde = gravadas[quem] && window.VOZES[quem][texto]; if (!onde || !ac) return false;
+    let t = ac.currentTime;
+    if (tocando && tocando.fim > t) { if (urgente) para(); else if (tocando.fim - t < 1.4) t = tocando.fim + 0.06; else return true; }
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = gravadas[quem]; g.gain.value = 0.95;
+    s.connect(g).connect(ac.destination); s.start(t, onde[0] - 0.04, onde[1] + 0.12); tocando = { s, fim: t + onde[1] };     // a folga cobre o atraso que alguns navegadores põem no mp3
+    return true;
+  }
+  const cala = () => { para(); try { fala && fala.cancel(); } catch (e) { /* sem voz */ } };
   function diz(quem, texto, urgente) {
     const b = $('falas').children[quem]; b.lastChild.textContent = texto; b.hidden = false;
     ditas[quem] = performance.now() + 1100 + texto.length * 38;
-    if (som || !voz) return;
+    if (som || toca(quem, texto, urgente) || !voz) return;
     try {
       if (fala.speaking || fala.pending) { if (!urgente) return; fala.cancel(); }
       const u = new SpeechSynthesisUtterance(texto); u.voice = voz; u.lang = voz.lang; u.rate = 1.3; u.pitch = quem ? 0.8 : 1.15; fala.speak(u);
@@ -181,7 +199,7 @@
   $('quit').onclick = $('tomenu').onclick = demo; $('again').onclick = () => { audio(); start(cfg); };
   $('next').onclick = () => { audio(); const i = Padel.catIndex(cfg.level) + 1; marca(i); cfg.level = CATS[i].id; store.set(KEY, cfg); start(cfg); };
   function volume(v) { som = v % 3 || 0; if (som) cala(); $('mute').textContent = SONS[som]; }
-  $('mute').onclick = () => { volume(som + (voz ? 1 : som ? 1 : 2)); store.set(KEY + '-som', som); $('mute').blur(); };     // sem voz em português no aparelho, pula "Sem vozes"
+  $('mute').onclick = () => { volume(som + (voz || window.VOZES ? 1 : som ? 1 : 2)); store.set(KEY + '-som', som); $('mute').blur(); };     // sem nenhuma voz, pula "Sem vozes"
   let vista = 0;
   function camera(v) { vista = Math.max(0, typeof v === 'number' ? v % scene.vistas.length : scene.vistas.indexOf(v)); scene.vista(vista); $('cam').textContent = 'Câmera: ' + scene.vistas[vista]; setInput(); }
   function proxima() { camera(vista + 1); store.set(KEY + '-camera', scene.vistas[vista]); }

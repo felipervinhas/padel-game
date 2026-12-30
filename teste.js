@@ -57,10 +57,10 @@ function play(cfg, erra) {
 }
 // A dupla conversa: quando o Nico diz que a bola vai fora e ninguém bate, ela tem de ir fora
 {
-  const F = require('./falas.js'); let certas = 0, falas = 0;
+  const F = require('./falas.js'), V = require('./vozes.js'), semVoz = new Set(); let certas = 0, falas = 0;
   for (let i = 0; i < 6; i++) {
     let g, over = false, deixa = false;
-    const f = F.cria((quem, t) => { falas++; assert(quem === 0 || quem === 1); if (/vai fora|Fora!/.test(t)) deixa = true; });
+    const f = F.cria((quem, t) => { falas++; if (!V[quem][t]) semVoz.add(t); assert(quem === 0 || quem === 1); if (/vai fora|Fora!/.test(t)) deixa = true; });
     g = P.createGame({ level: P.CATS[i].id, length: 'rapida', assist: true, side: 'direita' }, (e, d) => {
       if (!g) return; f.evento(g, e, d);
       if (e === 'point') { if (deixa) { assert.equal(d.winner, 0, 'o Nico errou a dica: ' + d.why); certas++; } deixa = false; }
@@ -73,6 +73,7 @@ function play(cfg, erra) {
       g.step(); f.passo(g);
     }
   }
+  assert.equal(semVoz.size, 0, 'falas sem gravação (rode conversor/vozes.mjs): ' + [...semVoz].join(' '));
   assert(falas > 30 && certas > 0); console.log('conversa ok:', falas, 'falas,', certas, 'dicas de bola fora, todas certas');
 }
 

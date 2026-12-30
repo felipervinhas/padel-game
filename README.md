@@ -9,6 +9,7 @@ Desenvolvido por Felipe R. Vinhas.
 - `cena.js`: quadra, entorno, as seis câmeras e efeitos
 - `jogadores.js`: atletas realistas e golpes
 - `falas.js`: a conversa entre você e o Nico, com dicas tiradas da previsão da bola
+- `vozes.js` e `vozes/`: as falas gravadas no ElevenLabs, geradas por `conversor/vozes.mjs` (pago: `--custo` mostra a conta, `--gravar` grava só o que falta)
 - `jogo.js`: comandos, som e telas
 - `app.js`: botão de instalar, uso sem internet e aviso de versão nova
 - `publicar.mjs`: monta em `dist/` a versão que vai para a internet, com a ficha do app e o `sw.js`

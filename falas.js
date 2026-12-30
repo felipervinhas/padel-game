@@ -2,8 +2,8 @@
 // As dicas saem da mesma previsão que os jogadores do computador usam: "Deixa, vai fora!" só aparece quando a bola vai mesmo fora.
 (function (root) {
   const VOCE = 0, NICO = 1;
-  // diz(quem, texto, urgente)
-  function cria(diz) {
+  // diz(quem, texto, urgente) é chamada a cada fala; nota(quem, lista), se vier, recebe tudo o que poderia ser dito (ver conversor/vozes.mjs)
+  function cria(diz, nota) {
     let agenda = [], livre = 0, ultimas = [], abriu = false;
     const sorte = p => Math.random() < p;
     function escolhe(l) {                       // evita repetir o que acabou de ser dito
@@ -11,7 +11,7 @@
       const t = novas.length ? novas[Math.floor(Math.random() * novas.length)] : l.slice().sort((a, b) => ultimas.indexOf(b) - ultimas.indexOf(a))[0];
       ultimas = [t, ...ultimas.filter(u => u !== t)].slice(0, 12); return t;
     }
-    const marca = (g, em, quem, l, vale, urgente) => agenda.push({ t: g.t + em, quem, l, vale, urgente });
+    const marca = (g, em, quem, l, vale, urgente) => { nota && l !== lance && nota(quem, l); agenda.push({ t: g.t + em, quem, l, vale, urgente }); };
     const quica = g => g.path.some(s => s.b > 0);
 
     // A bola vem vindo: o que um parceiro diria agora?
@@ -19,7 +19,7 @@
       if (g.phase !== 'rally' || g.rally.last !== 1) return;
       const [eu, n, a, b] = g.players, r = g.rally, vez = r, vivo = q => q.phase === 'rally' && q.rally === vez;
       const fala = (quem, l, resposta, urgente) => {
-        livre = g.t + 3; diz(quem, escolhe(l), urgente);
+        livre = g.t + 3; nota && nota(quem, l); diz(quem, escolhe(l), urgente);
         if (resposta) marca(g, 0.55, 1 - quem, resposta, vivo);
       };
       if (!r.serve && r.bounces === 0 && !quica(g) && g.path.length < 260 && !n.plan && !eu.arm) return fala(NICO, ['Deixa, vai fora!', 'Fora! Deixa!'], null, true);
