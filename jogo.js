@@ -4,7 +4,7 @@
   const show = (id, on) => { $(id).hidden = !on; };
   const names = ['Você', 'Nico', 'Lia', 'Téo'];
   const KEY = 'padel-opcoes';
-  let game = null, scene = null, mode = 'menu', cfg = {}, muted = false, helpFrom = 'menu', slow = 1;
+  let game = null, scene = null, mode = 'menu', cfg = {}, som = 0, helpFrom = 'menu', slow = 1;
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem armazenamento */ } } };
 
   // ---------- Som (sintetizado) ----------
@@ -20,14 +20,14 @@
     } catch (e) { ac = null; }
   }
   function tone(f, f2, dur, vol, type) {
-    if (!ac || muted || mode !== 'play') return;
+    if (!ac || som === 2 || mode !== 'play') return;
     const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
     o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
   }
   function hiss(freq, dur, vol) {
-    if (!ac || muted || mode !== 'play') return;
+    if (!ac || som === 2 || mode !== 'play') return;
     const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
     s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8;
     g.gain.setValueAtTime(vol, t);
@@ -43,6 +43,39 @@
     net() { hiss(700, 0.14, 0.3); },
     point(us) { tone(us ? 520 : 330, us ? 540 : 320, 0.12, 0.16, 'triangle'); setTimeout(() => tone(us ? 780 : 247, us ? 800 : 240, 0.22, 0.16, 'triangle'), 110); }
   };
+
+  // ---------- Conversa da dupla: balões na tela e a voz do próprio aparelho ----------
+  const SONS = ['Som ligado', 'Sem vozes', 'Som desligado'], fala = window.speechSynthesis, ditas = [null, null]; let falas = null, voz = null;
+  function achaVoz() {
+    const l = fala ? fala.getVoices().filter(v => /^pt/i.test(v.lang)) : [], br = l.filter(v => /BR/i.test(v.lang)), t = br.length ? br : l;
+    voz = t.find(v => /daniel|antonio|ant\u00f4nio|felipe|ricardo|thiago/i.test(v.name)) || t.find(v => v.localService) || t[0] || null;
+  }
+  if (fala) { achaVoz(); fala.addEventListener && fala.addEventListener('voiceschanged', achaVoz); }
+  const cala = () => { try { fala && fala.cancel(); } catch (e) { /* sem voz */ } };
+  function diz(quem, texto, urgente) {
+    const b = $('falas').children[quem]; b.lastChild.textContent = texto; b.hidden = false;
+    ditas[quem] = performance.now() + 1100 + texto.length * 38;
+    if (som || !voz) return;
+    try {
+      if (fala.speaking || fala.pending) { if (!urgente) return; fala.cancel(); }
+      const u = new SpeechSynthesisUtterance(texto); u.voice = voz; u.lang = voz.lang; u.rate = 1.3; u.pitch = quem ? 0.8 : 1.15; fala.speak(u);
+    } catch (e) { /* sem voz: fica só o balão */ }
+  }
+  // Põe cada balão junto da cabeça de quem fala; se a pessoa está fora da tela, encosta na borda do lado dela
+  function baloes() {
+    const W = innerWidth, H = innerHeight, pe = touch() && H > W, topo = $('msg').classList.contains('on') ? $('msg').getBoundingClientRect().bottom + 8 : pe ? 182 : 84;
+    [...$('falas').children].forEach((b, i) => {
+      if (b.hidden) return;
+      if (performance.now() > ditas[i]) { b.hidden = true; return; }
+      const c = scene.cabeca(game.players[i]), perto = c.ppm > 190, fora = c.atras || c.x < 0 || c.x > W || c.y > H;
+      b.className = fora ? 'fora' : perto ? 'baixo' : ''; const w = b.offsetWidth, h = b.offsetHeight;      // mede já com o nome, que só aparece fora da tela
+      let y = perto ? c.y + c.ppm * 0.55 : c.y - h - 12; const x = Math.max(8, Math.min(W - w - 8, (c.atras ? W - c.x : c.x) - w / 2));
+      if (fora) y = H * 0.55 + i * (h + 8);
+      y = Math.max(topo, Math.min(H - h - (pe ? 252 : 104), y));
+      b.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
+      b.style.setProperty('--bico', Math.max(14, Math.min(w - 14, c.x - x)) + 'px');
+    });
+  }
 
   // ---------- Placar e avisos ----------
   let mt = 0;
@@ -78,14 +111,15 @@
     }
     if (e === 'hit') { d.type === 'smash' ? (sfx.smash(), scene.tranco(1)) : sfx.hit(d.power); }
     if (mode !== 'play') return;
+    falas.evento(game, e, d);
     if (e === 'fault') say(d.why, d.why.startsWith('Let') ? '' : 'Segundo saque');
     if (e === 'point') {
       const us = d.winner === 0, m = game.m;
       const tail = { game: us ? 'Game de vocês' : 'Game dos rivais', set: us ? 'Set de vocês' : 'Set dos rivais', match: us ? 'Vitória!' : 'Fim de jogo' }[d.res];
       const l = Padel.pointLabels(m), who = us ? 'Ponto de vocês' : 'Ponto dos rivais';
-      say(d.why, tail || `${who}: ${l[0] === l[1] && l[0] === '40' ? 'iguais' : l.join(' a ')}`, 1900, us);
+      say(d.why, tail || `${who}: ${l[0] === l[1] && l[0] === '40' ? 'iguais' : l.join(' a ')}`, 1600, us);
       sfx.point(us);
-      if (d.res === 'game' && m.tb) setTimeout(() => mode === 'play' && say('Tie-break', 'Até 7 pontos'), 2000);
+      if (d.res === 'game' && m.tb) setTimeout(() => mode === 'play' && say('Tie-break', 'Até 7 pontos'), 1700);
       board();
     }
     if (e === 'newpoint') board();
@@ -112,12 +146,14 @@
     for (const s of ['menu', 'help', 'instalar', 'paused', 'end']) show(s, m === s);
     const inGame = m === 'play' || m === 'paused' || m === 'end' || (m === 'help' && helpFrom === 'paused');
     show('score', inGame); show('top', m === 'play'); show('touch', m === 'play');
-    if (m !== 'play') { show('hint', false); show('bar', false); lastHint = null; $('msg').classList.remove('on'); clearInput(); }
+    if (m !== 'play') { show('hint', false); show('bar', false); lastHint = null; $('msg').classList.remove('on'); clearInput(); cala(); }
+    show('falas', m === 'play');
     const f = { menu: 'play', help: 'back', instalar: 'back2', paused: 'resume', end: $('next').hidden ? 'again' : 'next' }[m];
     if (f) $(f).focus({ preventScroll: true }); else document.activeElement && document.activeElement.blur();
   }
   function demo() { ranking(); game = Padel.createGame({ level: 'terceira', length: 'completa', demo: true }, onEvent); setMode('menu'); }
-  function start(c, saved) { cfg = Object.assign({}, c, { level: CATS[Padel.catIndex(c.level)].id }); c = cfg; $('pcat').textContent = `${CATS[Padel.catIndex(c.level)].nome} categoria. A partida está parada.`; game = null; game = Padel.createGame(c, onEvent, saved); board(); setMode('play'); }
+  function start(c, saved) { cfg = Object.assign({}, c, { level: CATS[Padel.catIndex(c.level)].id }); c = cfg; $('pcat').textContent = `${CATS[Padel.catIndex(c.level)].nome} categoria. A partida está parada.`; game = null; falas = Falas.cria(diz); [...$('falas').children].forEach(b => { b.hidden = true; });
+    game = Padel.createGame(c, onEvent, saved); board(); setMode('play'); falas.evento(game, 'newpoint', { server: game.server, second: false }); }
   function finish() {
     const m = game.m, s = m.stats, w = m.winner === 0;
     $('et').textContent = w ? 'Vocês venceram!' : 'Vitória dos rivais';
@@ -144,7 +180,8 @@
   $('pause').onclick = () => setMode('paused'); $('resume').onclick = () => { audio(); setMode('play'); };
   $('quit').onclick = $('tomenu').onclick = demo; $('again').onclick = () => { audio(); start(cfg); };
   $('next').onclick = () => { audio(); const i = Padel.catIndex(cfg.level) + 1; marca(i); cfg.level = CATS[i].id; store.set(KEY, cfg); start(cfg); };
-  $('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? 'Som desligado' : 'Som ligado'; $('mute').blur(); };
+  function volume(v) { som = v % 3 || 0; if (som) cala(); $('mute').textContent = SONS[som]; }
+  $('mute').onclick = () => { volume(som + (voz ? 1 : som ? 1 : 2)); store.set(KEY + '-som', som); $('mute').blur(); };     // sem voz em português no aparelho, pula "Sem vozes"
   let vista = 0;
   function camera(v) { vista = Math.max(0, typeof v === 'number' ? v % scene.vistas.length : scene.vistas.indexOf(v)); scene.vista(vista); $('cam').textContent = 'Câmera: ' + scene.vistas[vista]; setInput(); }
   function proxima() { camera(vista + 1); store.set(KEY + '-camera', scene.vistas[vista]); }
@@ -220,11 +257,12 @@
       if (deitada !== scene.lado()) setInput();
       slow = game.phase === 'dead' && game.phaseT < 0.35 ? 0.45 : 1;   // câmera lenta no fim do ponto
       acc += dt * slow;
-      while (acc >= Padel.DT) { acc -= Padel.DT; game.step(); if (mode === 'end') break; }
+      while (acc >= Padel.DT) { acc -= Padel.DT; game.step(); if (mode === 'end') break; if (mode === 'play') falas.passo(game); }
       hint();
     }
     if (abrindo) { const c = scene.carga(); $('load').style.width = c * 100 + '%'; if (c >= 1 && t > 1700) fechaAbertura(); }
     scene.draw(game, on ? dt : 0, mode === 'menu' || mode === 'instalar' || (mode === 'help' && helpFrom === 'menu'), t / 1000);
+    if (mode === 'play') baloes();
   }
 
   function boot(d) {
@@ -239,7 +277,7 @@
       const p = document.querySelector('#form p'); fechaAbertura(); p.textContent = window.THREE ? 'Seu navegador não conseguiu abrir o 3D. Ative a aceleração de hardware ou tente outro navegador.' : 'O 3D não carregou. Confira a internet e recarregue a página.';
       $('play').disabled = true; return;
     }
-    window.cenaInfo = scene.info; camera(String((d && d.vista) || store.get(KEY + '-camera')));
+    volume(store.get(KEY + '-som')); window.cenaInfo = scene.info; camera(String((d && d.vista) || store.get(KEY + '-camera')));
     if (d && d.match && d.match.winner < 0) { start(c, d.match); setMode('paused'); } else demo();
     requestAnimationFrame(frame);
   }

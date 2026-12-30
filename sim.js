@@ -196,7 +196,7 @@
       m.stats.longest = Math.max(m.stats.longest, g.shots);
       m.stats[kind === 'winner' ? 'winners' : 'errors'][kind === 'winner' ? winner : 1 - winner]++;
       const res = addPoint(m, winner);
-      g.result = res; g.landing = null; g.fest = winner;
+      g.result = res; g.landing = null; g.fest = res === 'match' ? winner : -1;     // só comemora quem vence a partida
       P.forEach(p => { p.plan = null; p.arm = null; });
       setPhase('dead');
       emit('point', { winner, why, kind, res, shots: g.shots });
@@ -204,7 +204,7 @@
     function serveFault(why) {
       if (g.second) { endRally(1 - g.rally.last, 'Dupla falta', 'error'); return; }
       g.result = 'second'; g.landing = null; setPhase('dead');
-      emit('fault', { why });
+      emit('fault', { why, server: g.server });
     }
 
     function onBall(type, d) {
@@ -475,7 +475,7 @@
       P.forEach(stepPlayer);
       if (g.phase === 'rally' || g.phase === 'dead' || g.phase === 'over') stepBall(B, onBall, 1);
       if (g.phase === 'rally' && g.phaseT > 90) endRally(g.rally.last, 'Fim do ponto', 'winner');
-      if (g.phase === 'dead' && g.phaseT > (g.result === 'second' || g.result === 'let' ? 1.3 : 2.1)) {
+      if (g.phase === 'dead' && g.phaseT > (g.result === 'second' || g.result === 'let' ? 1.3 : g.result === 'match' ? 3 : 1.7)) {
         if (m.winner >= 0) { setPhase('over'); emit('over', { winner: m.winner }); }
         else startPoint(g.result === 'second' || (g.result === 'let' && g.second));
       }

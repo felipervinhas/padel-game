@@ -356,7 +356,7 @@ function criarCena(canvas) {
   function dinamica(g, dt, now) {
     const h = g.players[0], n = g.players[1], B = g.ball, a = alvoD, pe = portrait;
     if ((g.phase === 'dead' || g.phase === 'over') && g.fest >= 0 && g.phaseT > 0.5) {
-      // fim do ponto: corta para quem ganhou, de frente
+      // fim da partida: corta para quem ganhou, de frente
       const p = g.players[g.rally && g.rally.last === g.fest ? g.rally.lastPlayer : g.fest ? 2 : 0], s = p.team ? 1 : -1, d = pe ? 4.6 : 3.5, gira = still.matches ? 0 : (g.phaseT - 0.5) * 0.12;
       alvoP.set(Math.max(-4.6, Math.min(4.6, p.x + (p.x > 0 ? -1 : 1) * (0.9 + gira))), 1.45, p.z + s * (d - gira)); alvoL.set(p.x, pe ? 1.3 : 1.7, p.z);
       din.novo = true; return ['festa', 40];
@@ -414,6 +414,14 @@ function criarCena(canvas) {
     cam.updateProjectionMatrix();
     const fora = cam.position.x > 5.2 && !(vista === CIMA && !menu), atras = cam.position.z > 10.1;
     paredes.dir.visible = paredes.luzDir.visible = !fora; paredes.perto.visible = !atras; paredes.quina.visible = !(fora && atras);
+  }
+
+  // Onde a cabeça de um jogador aparece na tela, para o balão de fala. ppm = quantos pixels tem um metro ali
+  const cab = new T.Vector3();
+  function cabeca(p) {
+    cab.set(p.x, 1.95, p.z).project(cam); const atras = cab.z > 1, x = (cab.x + 1) / 2 * w0, y = (1 - cab.y) / 2 * h0;
+    cab.set(p.x, 0.95, p.z).project(cam);
+    return { x, y, ppm: Math.abs((1 - cab.y) / 2 * h0 - y), atras };
   }
 
   function draw(g, dt, menu, now) {
@@ -476,5 +484,5 @@ function criarCena(canvas) {
     camera(g, dt, menu, now);
     ren.render(sc, cam);
   }
-  return { draw, puff, carga: () => atletas || falhou ? 1 : progresso * 0.99, info: () => ({ calls: ren.info.render.calls, tris: ren.info.render.triangles, ratio }), vistas: VISTAS, vista: v => { vista = v; }, lado, tranco: v => { tranco = v; } };
+  return { draw, puff, carga: () => atletas || falhou ? 1 : progresso * 0.99, info: () => ({ calls: ren.info.render.calls, tris: ren.info.render.triangles, ratio }), vistas: VISTAS, vista: v => { vista = v; }, lado, cabeca, tranco: v => { tranco = v; } };
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>PadelSet</title>
-<meta name="claude:search" content="PadelSet: jogo de padel em 3D para jogar no navegador contra o computador, em duplas. A pessoa saca, bate, dá lob e smash, usa as paredes de vidro e joga games e sets com a pontuação oficial, no teclado ou no toque. Jogadores realistas, rivais da Sexta à Primeira categoria com ranking pessoal, seis câmeras (dinâmica, TV, jogador, canto, lateral e de cima), quadra azul num clube entre árvores e logo com a bola amarela. Também: padel game, paddle, jogo de tênis com parede, sports game.">
+<meta name="claude:search" content="PadelSet: jogo de padel em 3D para jogar no navegador contra o computador, em duplas. A pessoa saca, bate, dá lob e smash, usa as paredes de vidro e joga games e sets com a pontuação oficial, no teclado ou no toque. Jogadores realistas, rivais da Sexta à Primeira categoria com ranking pessoal, parceiro que conversa e dá dicas em balões e voz, seis câmeras (dinâmica, TV, jogador, canto, lateral e de cima), quadra azul num clube entre árvores e logo com a bola amarela. Também: padel game, paddle, jogo de tênis com parede, sports game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b2f9e">
 <!--app-->
@@ -36,6 +36,14 @@ button:focus-visible,label:focus-within{outline:3px solid var(--ball);outline-of
 #msg.nosso b{background:var(--ball);color:var(--ink)}
 #msg span{display:table;margin:6px auto 0;background:var(--deep);padding:3px 14px;border-radius:5px;font-weight:600}
 #msg span:empty{display:none}
+#falas{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#falas p{position:absolute;left:0;top:0;margin:0;max-width:min(250px,64vw);padding:5px 13px 6px;border-radius:14px;background:#fff;color:var(--ink);font-weight:700;font-size:19px;line-height:1.15;box-shadow:0 3px 0 #0a1f6340}
+#falas p:first-child{background:var(--ball)}
+#falas p::after{content:"";position:absolute;left:var(--bico,50%);top:100%;margin:-1px 0 0 -8px;border:8px solid transparent;border-bottom:0;border-top:10px solid #fff}
+#falas p:first-child::after{border-top-color:var(--ball)}
+#falas .baixo::after{top:auto;bottom:100%;margin:0 0 -1px -8px;transform:scaleY(-1)}
+#falas .fora::after{display:none}
+#falas b{display:none;margin-right:7px;color:var(--blue)}#falas .fora b{display:inline}
 #hint{position:fixed;left:50%;bottom:calc(18px + var(--sab));transform:translateX(-50%);background:var(--deep);color:#fff;padding:7px 16px;border-radius:6px;font-weight:600;text-align:center;max-width:calc(100% - 32px);width:max-content}
 #bar{position:fixed;left:50%;bottom:calc(76px + var(--sab));transform:translateX(-50%);width:min(300px,62vw);height:18px;background:var(--deep);border-radius:5px;padding:3px}
 #bar i{display:block;height:100%;width:0;background:#fff;border-radius:2px}
@@ -105,6 +113,7 @@ ol{margin:0 0 12px;padding-left:22px}ol li{padding:4px 0}ol svg{width:20px;heigh
 <table id="score" hidden><tbody id="sb"></tbody></table>
 <div id="top" hidden><button id="cam" type="button">Câmera: Dinâmica</button><button id="mute" type="button">Som ligado</button><button id="pause" type="button">Pausar</button></div>
 <div id="msg" role="status"><b></b><span></span></div>
+<div id="falas" hidden><p hidden><b>Você</b><span></span></p><p hidden><b>Nico</b><span></span></p></div>
 <div id="bar" hidden><i></i></div>
 <div id="hint" hidden></div>
 <div id="touch" hidden>
@@ -141,6 +150,7 @@ ol{margin:0 0 12px;padding-left:22px}ol li{padding:4px 0}ol svg{width:20px;heigh
   <dl id="keys"></dl>
   <p>Aperte antes de a bola chegar e segure: quanto mais cedo, mais forte. As setas miram na hora do golpe.</p>
   <p>A bola precisa quicar no chão antes de tocar no vidro. Depois do quique, espere: ela volta do vidro e você ainda pode bater.</p>
+  <p>O Nico conversa com você durante o ponto. Se ele disser "Deixa, vai fora!", não bata: a bola vai sair.</p>
   <button class="go" id="back" type="button">Entendi</button>
 </div></div>
 
@@ -172,6 +182,7 @@ ol{margin:0 0 12px;padding-left:22px}ol li{padding:4px 0}ol svg{width:20px;heigh
 <script src="sim.js"></script>
 <script src="jogadores.js"></script>
 <script src="cena.js"></script>
+<script src="falas.js"></script>
 <script src="jogo.js"></script>
 <script src="app.js"></script>
 </body>

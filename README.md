@@ -8,6 +8,7 @@ Desenvolvido por Felipe R. Vinhas.
 - `sim.js`: física, regras, placar, jogadores do computador e as seis categorias, em `CATS` (não desenha nada)
 - `cena.js`: quadra, entorno, as seis câmeras e efeitos
 - `jogadores.js`: atletas realistas e golpes
+- `falas.js`: a conversa entre você e o Nico, com dicas tiradas da previsão da bola
 - `jogo.js`: comandos, som e telas
 - `app.js`: botão de instalar, uso sem internet e aviso de versão nova
 - `publicar.mjs`: monta em `dist/` a versão que vai para a internet, com a ficha do app e o `sw.js`

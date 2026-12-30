@@ -2,7 +2,7 @@
 // Junta os arquivos do jogo, a ficha do app (manifest.json) e o guarda-tudo (sw.js), que faz o jogo rodar sem internet.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
 const RAIZ = path.dirname(fileURLToPath(import.meta.url)), DIST = path.join(RAIZ, 'dist');
-const JOGO = ['index.html', 'marca.js', 'sim.js', 'jogadores.js', 'cena.js', 'jogo.js', 'app.js'], PASTAS = ['modelos', 'lib', 'icones'];
+const JOGO = ['index.html', 'marca.js', 'sim.js', 'jogadores.js', 'cena.js', 'falas.js', 'jogo.js', 'app.js'], PASTAS = ['modelos', 'lib', 'icones'];
 const { AWS_APP_ID: app, AWS_BRANCH: ramo, SITE_URL: site } = process.env;      // o Amplify informa os dois primeiros
 const endereco = (site || (app && ramo ? `https://${ramo.replace(/\//g, '-')}.${app}.amplifyapp.com` : '')).replace(/\/$/, '');
 const NOME = fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8').match(/<title>(.*?)<\/title>/)[1];     // o nome do jogo vem do título da página

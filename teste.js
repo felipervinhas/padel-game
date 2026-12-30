@@ -55,6 +55,27 @@ function play(cfg, erra) {
   assert(over, 'partida não terminou: ' + g.phase);
   return { why, types, shots, pts, win: g.m.winner, min: n / 7200, mine, won: g.m.stats.points[0] };
 }
+// A dupla conversa: quando o Nico diz que a bola vai fora e ninguém bate, ela tem de ir fora
+{
+  const F = require('./falas.js'); let certas = 0, falas = 0;
+  for (let i = 0; i < 6; i++) {
+    let g, over = false, deixa = false;
+    const f = F.cria((quem, t) => { falas++; assert(quem === 0 || quem === 1); if (/vai fora|Fora!/.test(t)) deixa = true; });
+    g = P.createGame({ level: P.CATS[i].id, length: 'rapida', assist: true, side: 'direita' }, (e, d) => {
+      if (!g) return; f.evento(g, e, d);
+      if (e === 'point') { if (deixa) { assert.equal(d.winner, 0, 'o Nico errou a dica: ' + d.why); certas++; } deixa = false; }
+      if (e === 'over') over = true;
+    });
+    for (let n = 0; !over && n < 120 * 60 * 60; n++) {
+      const p = g.players[0];
+      if (g.phase === 'serve' && g.server === 0) { if (!g.charging) g.press('drive'); else if (g.charge > 0.7) g.release(); }
+      if (!deixa && g.phase === 'rally' && p.plan && !p.arm && g.rally.last !== 0 && p.plan.t - g.t < 0.4) g.press('drive');
+      g.step(); f.passo(g);
+    }
+  }
+  assert(falas > 30 && certas > 0); console.log('conversa ok:', falas, 'falas,', certas, 'dicas de bola fora, todas certas');
+}
+
 const N = +process.argv[2] || 8, so = process.argv[3], tabela = {};
 assert.equal(P.CATS.length, 6); assert.equal(P.catIndex('dificil'), 3); assert.equal(P.catIndex('primeira'), 5); assert.equal(P.catIndex(undefined), 0);
 for (const { id } of P.CATS) if (!so || so === id) for (const quem of ['computador', 'craque', 'bom', 'amador']) {
