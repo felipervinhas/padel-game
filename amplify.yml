@@ -1,0 +1,13 @@
+# AWS Amplify: o jogo é um site estático. Só copia para "dist" o que o navegador usa.
+version: 1
+frontend:
+  phases:
+    build:
+      commands:
+        - mkdir -p dist
+        - cp index.html sim.js cena.js jogo.js jogadores.js dist/
+        - cp -r modelos dist/modelos
+  artifacts:
+    baseDirectory: dist
+    files:
+      - '**/*'

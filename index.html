@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Bate no vidro</title>
+<meta name="claude:search" content="Jogo de padel em 3D para jogar no navegador contra o computador, em duplas. A pessoa saca, bate, dá lob e smash, usa as paredes de vidro e joga games e sets com a pontuação oficial, no teclado ou no toque. Jogadores realistas, quadra azul, clube ensolarado, piso coral. Também: padel game, paddle, jogo de tênis com parede, sports game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700;800&display=swap">
+<style>
+:root{--blue:#1746b8;--deep:#0d2a75;--coral:#e8643c;--ink:#10204a;--paper:#fff;--ball:#e4f222;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#8fd3e8;color:var(--ink);font:500 18px/1.35 "Saira Condensed","Arial Narrow",Arial,sans-serif;overflow:hidden;color-scheme:light;-webkit-user-select:none;user-select:none;touch-action:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,label:focus-within{outline:3px solid var(--ball);outline-offset:2px}
+[hidden]{display:none!important}
+#score{position:fixed;top:calc(12px + var(--sat));left:calc(12px + var(--sal));border-collapse:collapse;background:var(--deep);color:#fff;font-weight:600;border-radius:6px;overflow:hidden;box-shadow:0 3px 0 #0003}
+#score td{padding:5px 10px;text-align:center;min-width:30px;font-variant-numeric:tabular-nums}
+#score tr+tr td{border-top:1px solid #ffffff2b}
+#score .n{text-align:left;min-width:124px}
+#score .n::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:transparent}
+#score .sv .n::before{background:var(--ball)}
+#score .g{background:var(--blue)}
+#score .p{background:#fff;color:var(--ink);font-weight:800;min-width:42px}
+#top{position:fixed;top:calc(12px + var(--sat));right:calc(12px + var(--sar));display:flex;gap:8px}
+#top button{height:44px;padding:0 14px;border-radius:6px;background:var(--deep);color:#fff;font-weight:600}
+#msg{position:fixed;left:0;right:0;top:25%;text-align:center;pointer-events:none;color:#fff;opacity:0;transform:translateY(8px);transition:opacity .15s,transform .15s}
+#msg.on{opacity:1;transform:none}
+#msg b{display:inline-block;background:var(--coral);padding:4px 22px 6px;font-size:clamp(30px,6vw,52px);font-weight:800;line-height:1.1;border-radius:6px}
+#msg span{display:table;margin:6px auto 0;background:var(--deep);padding:3px 14px;border-radius:5px;font-weight:600}
+#msg span:empty{display:none}
+#hint{position:fixed;left:50%;bottom:calc(18px + var(--sab));transform:translateX(-50%);background:var(--deep);color:#fff;padding:7px 16px;border-radius:6px;font-weight:600;text-align:center;max-width:calc(100% - 32px);width:max-content}
+#bar{position:fixed;left:50%;bottom:calc(76px + var(--sab));transform:translateX(-50%);width:min(300px,62vw);height:18px;background:var(--deep);border-radius:5px;padding:3px}
+#bar i{display:block;height:100%;width:0;background:#fff;border-radius:2px}
+#bar::after{content:"";position:absolute;top:0;bottom:0;left:62%;width:17%;border:3px solid var(--ball);border-radius:4px}
+#touch{display:none}
+.touch #touch{display:block}
+#stick{position:fixed;left:calc(20px + var(--sal));bottom:calc(24px + var(--sab));width:128px;height:128px;border-radius:50%;background:#0d2a7566;border:3px solid #ffffffb0;touch-action:none}
+#stick i{position:absolute;left:36px;top:36px;width:50px;height:50px;border-radius:50%;background:#fff}
+#btns{position:fixed;right:calc(16px + var(--sar));bottom:calc(20px + var(--sab));width:178px;height:166px}
+#btns button{position:absolute;border-radius:50%;font-weight:700;background:#fff;touch-action:none;box-shadow:0 4px 0 #0d2a7555}
+#btns button.on{transform:translateY(3px);background:var(--ball);box-shadow:none}
+#bd{right:0;bottom:0;width:92px;height:92px;font-size:22px}
+#bl{left:0;bottom:4px;width:74px;height:74px}
+#bs{right:12px;top:0;width:70px;height:70px}
+.touch #hint{bottom:calc(196px + var(--sab))}.touch #bar{bottom:calc(244px + var(--sab))}
+.sheet{position:fixed;inset:0;overflow:auto;display:flex;touch-action:pan-y;padding:calc(16px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal))}
+.card{margin:auto auto auto clamp(0px,5vw,80px);width:min(440px,100%);background:#fff;border-radius:10px;padding:clamp(18px,3vw,30px);box-shadow:0 10px 0 #0d2a7533}
+h1,h2{font-weight:800;line-height:1;margin:0 0 6px;font-size:clamp(38px,6vw,52px);color:var(--blue)}
+.card p{margin:0 0 14px}
+fieldset{border:0;padding:0;margin:0 0 12px}
+legend{font-weight:700;padding:0;margin-bottom:4px}
+.seg{display:flex;background:#e3eafb;border-radius:6px;padding:3px}
+.seg label{flex:1;text-align:center;border-radius:4px;cursor:pointer;position:relative}
+.seg input{position:absolute;opacity:0;inset:0}
+.seg span{display:block;padding:9px 4px;font-weight:600}
+.seg input:checked+span{background:var(--blue);color:#fff;border-radius:4px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--blue);flex:none}
+.go{display:block;width:100%;min-height:54px;border-radius:6px;background:var(--coral);color:#fff;font-weight:800;font-size:24px;margin-top:10px}
+.go.alt{background:#e3eafb;color:var(--ink);font-size:19px;min-height:46px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px;margin:0 0 12px}
+dt{font-weight:800;color:var(--blue)}dd{margin:0}
+small{display:block;margin-top:10px;font-size:15px}
+#stats{width:100%;border-collapse:collapse;margin:8px 0 6px}
+#stats td{padding:7px 4px;border-top:1px solid #d5def5;text-align:center;font-weight:700}
+#stats td:first-child{text-align:left;font-weight:500}
+@media(max-width:520px){#score{font-size:16px}#score .n{min-width:96px}#score td{padding:4px 7px}#top{flex-direction:column}#top button{padding:0 10px;font-size:16px}}
+@media(max-height:480px){#msg{top:14%}.touch #hint{bottom:12px}.touch #bar{bottom:60px}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="Quadra de padel em 3D"></canvas>
+
+<table id="score" hidden><tbody id="sb"></tbody></table>
+<div id="top" hidden><button id="mute" type="button">Som ligado</button><button id="pause" type="button">Pausar</button></div>
+<div id="msg" role="status"><b></b><span></span></div>
+<div id="bar" hidden><i></i></div>
+<div id="hint" hidden></div>
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <div id="btns"><button id="bd" type="button" data-s="drive">Bater</button><button id="bl" type="button" data-s="lob">Lob</button><button id="bs" type="button" data-s="smash">Smash</button></div>
+</div>
+
+<div class="sheet" id="menu"><form class="card" id="form">
+  <h1>Bate no vidro</h1>
+  <p>Padel em duplas: você e Nico contra Lia e Téo.</p>
+  <fieldset><legend>Nível dos rivais</legend><div class="seg">
+    <label><input type="radio" name="level" id="l1" value="facil" checked><span>Fácil</span></label>
+    <label><input type="radio" name="level" id="l2" value="medio"><span>Médio</span></label>
+    <label><input type="radio" name="level" id="l3" value="dificil"><span>Difícil</span></label></div></fieldset>
+  <fieldset><legend>Partida</legend><div class="seg">
+    <label><input type="radio" name="length" id="p1" value="rapida" checked><span>Até 3 games</span></label>
+    <label><input type="radio" name="length" id="p2" value="set"><span>1 set</span></label>
+    <label><input type="radio" name="length" id="p3" value="completa"><span>Melhor de 3</span></label></div></fieldset>
+  <fieldset><legend>Seu lado da quadra</legend><div class="seg">
+    <label><input type="radio" name="side" id="s1" value="direita" checked><span>Direita</span></label>
+    <label><input type="radio" name="side" id="s2" value="esquerda"><span>Esquerda</span></label></div></fieldset>
+  <label class="chk"><input type="checkbox" id="assist" checked>Correr sozinho até a bola (eu só mando no golpe)</label>
+  <label class="chk"><input type="checkbox" id="golden">Ponto de ouro no 40 a 40</label>
+  <button class="go" id="play" type="submit">Jogar</button>
+  <button class="go alt" id="how" type="button">Como jogar</button>
+  <small id="load" role="status">Carregando os jogadores</small>
+</form></div>
+
+<div class="sheet" id="help" hidden><div class="card">
+  <h2>Como jogar</h2>
+  <dl id="keys"></dl>
+  <p>Aperte antes de a bola chegar e segure: quanto mais cedo, mais forte. As setas miram na hora do golpe.</p>
+  <p>A bola precisa quicar no chão antes de tocar no vidro. Depois do quique, espere: ela volta do vidro e você ainda pode bater.</p>
+  <button class="go" id="back" type="button">Entendi</button>
+</div></div>
+
+<div class="sheet" id="paused" hidden><div class="card">
+  <h2>Pausa</h2><p>A partida está parada.</p>
+  <button class="go" id="resume" type="button">Continuar</button>
+  <button class="go alt" id="how2" type="button">Como jogar</button>
+  <button class="go alt" id="quit" type="button">Sair da partida</button>
+</div></div>
+
+<div class="sheet" id="end" hidden><div class="card">
+  <h2 id="et"></h2><p id="es"></p>
+  <table id="stats"></table>
+  <button class="go" id="again" type="button">Jogar de novo</button>
+  <button class="go alt" id="tomenu" type="button">Mudar opções</button>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="sim.js"></script>
+<script src="jogadores.js"></script>
+<script src="cena.js"></script>
+<script src="jogo.js"></script>
+</body>
+</html>

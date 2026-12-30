@@ -1,0 +1,216 @@
+// Liga tudo: menu, comandos, som, placar na tela e o relógio do jogo.
+{
+  const $ = id => document.getElementById(id);
+  const show = (id, on) => { $(id).hidden = !on; };
+  const names = ['Você', 'Nico', 'Lia', 'Téo'];
+  const KEY = 'padel-opcoes';
+  let game = null, scene = null, mode = 'menu', cfg = {}, muted = false, helpFrom = 'menu', slow = 1;
+  const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem armazenamento */ } } };
+
+  // ---------- Som (sintetizado) ----------
+  let ac = null, noise = null;
+  function audio() {
+    try {
+      if (!ac) {
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+        const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (ac.state === 'suspended') ac.resume().catch(() => {});
+    } catch (e) { ac = null; }
+  }
+  function tone(f, f2, dur, vol, type) {
+    if (!ac || muted || mode !== 'play') return;
+    const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
+  }
+  function hiss(freq, dur, vol, slowIn) {
+    if (!ac || muted || mode !== 'play') return;
+    const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8;
+    g.gain.setValueAtTime(slowIn ? 0.001 : vol, t); if (slowIn) g.gain.linearRampToValueAtTime(vol, t + 0.25);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f).connect(g).connect(ac.destination); s.start(t, Math.random() * 0.5); s.stop(t + dur);
+  }
+  const sfx = {
+    hit(p) { tone(330 + p * 90, 120, 0.1, 0.35, 'triangle'); hiss(1500, 0.05, 0.4); },
+    smash() { tone(260, 70, 0.17, 0.55, 'triangle'); hiss(900, 0.09, 0.7); },
+    floor() { tone(170, 80, 0.07, 0.22); hiss(500, 0.04, 0.12); },
+    glass() { tone(880, 520, 0.12, 0.13); tone(210, 110, 0.1, 0.28); },
+    mesh() { hiss(3400, 0.25, 0.25); tone(620, 480, 0.2, 0.05, 'square'); },
+    net() { hiss(700, 0.14, 0.3); },
+    crowd(v) { hiss(1100, 1.7, 0.16 * v, true); hiss(2300, 1.3, 0.07 * v, true); }
+  };
+
+  // ---------- Placar e avisos ----------
+  let mt = 0;
+  function say(big, small, ms) {
+    $('msg').children[0].textContent = big; $('msg').children[1].textContent = small || '';
+    $('msg').classList.add('on'); clearTimeout(mt); mt = setTimeout(() => $('msg').classList.remove('on'), ms || 1500);
+  }
+  function board() {
+    const m = game.m, lab = Padel.pointLabels(m), sv = m.winner < 0 ? Padel.server(m) >> 1 : -1;
+    $('sb').innerHTML = [0, 1].map(t => `<tr class="${sv === t ? 'sv' : ''}"><td class="n">${t ? 'Lia e Téo' : 'Você e Nico'}</td>${m.history.map(h => `<td>${h[t]}</td>`).join('')}${m.winner < 0 ? `<td class="g">${m.games[t]}</td><td class="p">${lab[t]}</td>` : ''}</tr>`).join('');
+  }
+  let lastHint = null;
+  const touch = () => document.body.classList.contains('touch');
+  function hint() {
+    let h = '';
+    if (mode === 'play' && game.phase === 'serve' && game.server === 0)
+      h = game.charging ? 'Solte dentro da marca amarela' : touch() ? 'Segure Bater para sacar' : 'Segure Espaço para sacar';
+    else if (mode === 'play' && game.m.stats.points[0] + game.m.stats.points[1] < 4 && game.phase === 'rally' && game.rally.last !== 0 && game.players[0].plan && !game.players[0].arm)
+      h = game.players[0].plan.y > 1.8 ? (touch() ? 'Bola alta: Smash!' : 'Bola alta: tecla L!') : touch() ? 'É sua: segure Bater!' : 'É sua: segure Espaço!';
+    if (h !== lastHint) { lastHint = h; $('hint').textContent = h; show('hint', !!h); }
+    show('bar', mode === 'play' && game.charging);
+    if (game.charging) $('bar').firstElementChild.style.width = Math.min(100, game.charge / 1.12 * 100) + '%';
+  }
+
+  function onEvent(e, d) {
+    if (!scene || !game) return;
+    if (e === 'ball') {
+      const b = game.ball;
+      if (d.type === 'floor') { if (Math.abs(b.vy) > 1) { sfx.floor(); scene.puff(b.x, 0.03, b.z); } }
+      else if (d.type === 'wall') { sfx[d.d](); scene.puff(b.x, b.y, b.z, Math.abs(b.x) > 4.9 ? 'x' : 'z'); }
+      else if (d.type === 'net' || d.type === 'cord') sfx.net();
+    }
+    if (e === 'hit') { d.type === 'smash' ? sfx.smash() : sfx.hit(d.power); }
+    if (mode !== 'play') return;
+    if (e === 'fault') say(d.why, d.why.startsWith('Let') ? '' : 'Segundo saque');
+    if (e === 'point') {
+      const us = d.winner === 0, m = game.m;
+      const tail = { game: us ? 'Game de vocês' : 'Game dos rivais', set: us ? 'Set de vocês' : 'Set dos rivais', match: us ? 'Vitória!' : 'Fim de jogo' }[d.res];
+      const l = Padel.pointLabels(m), who = us ? 'Ponto de vocês' : 'Ponto dos rivais';
+      say(d.why, tail || `${who}: ${l[0] === l[1] && l[0] === '40' ? 'iguais' : l.join(' a ')}`, 1900);
+      scene.cheer(d.shots > 8 || d.kind === 'winner' ? 1 : 0.55); sfx.crowd(d.shots > 8 || us ? 1 : 0.5);
+      if (d.res === 'game' && m.tb) setTimeout(() => mode === 'play' && say('Tie-break', 'Até 7 pontos'), 2000);
+      board();
+    }
+    if (e === 'newpoint') board();
+    if (e === 'over') finish();
+  }
+
+  // ---------- Telas ----------
+  function readForm() {
+    const v = n => document.querySelector(`input[name=${n}]:checked`).value;
+    return { level: v('level'), length: v('length'), side: v('side'), assist: $('assist').checked, golden: $('golden').checked };
+  }
+  function setMode(m) {
+    mode = m;
+    for (const s of ['menu', 'help', 'paused', 'end']) show(s, m === s);
+    const inGame = m === 'play' || m === 'paused' || m === 'end' || (m === 'help' && helpFrom === 'paused');
+    show('score', inGame); show('top', m === 'play'); show('touch', m === 'play');
+    if (m !== 'play') { show('hint', false); show('bar', false); lastHint = null; $('msg').classList.remove('on'); clearInput(); }
+    const f = { menu: 'play', help: 'back', paused: 'resume', end: 'again' }[m];
+    if (f) $(f).focus({ preventScroll: true }); else document.activeElement && document.activeElement.blur();
+  }
+  function demo() { game = Padel.createGame({ level: 'medio', length: 'completa', demo: true }, onEvent); setMode('menu'); }
+  function start(c, saved) { cfg = c; game = null; game = Padel.createGame(c, onEvent, saved); board(); setMode('play'); }
+  function finish() {
+    const m = game.m, s = m.stats, w = m.winner === 0;
+    $('et').textContent = w ? 'Vocês venceram!' : 'Vitória dos rivais';
+    $('es').textContent = 'Placar: ' + m.history.map(h => h.join(' a ')).join(', ') + '.';
+    $('stats').innerHTML = [['', 'Vocês', 'Rivais'], ['Pontos ganhos', ...s.points], ['Bolas vencedoras', ...s.winners], ['Erros', ...s.errors], ['Maior troca de bola', s.longest + ' golpes', '']]
+      .map(r => `<tr>${r[2] === '' && r[0] ? `<td>${r[0]}</td><td colspan="2">${r[1]}</td>` : r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+    setMode('end');
+  }
+  function help(from) {
+    helpFrom = from;
+    const k = touch() ? [['Direcional', 'Anda e mira'], ['Bater', 'Golpe normal, voleio e saque'], ['Lob', 'Por cima dos rivais que estão na rede'], ['Smash', 'Bola alta com força. Em bola baixa, deixadinha']]
+      : [['Setas ou WASD', 'Anda e mira'], ['Espaço ou J', 'Golpe normal, voleio e saque'], ['K', 'Lob, por cima dos rivais que estão na rede'], ['L', 'Smash em bola alta. Em bola baixa, deixadinha'], ['P', 'Pausa']];
+    $('keys').innerHTML = k.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+    setMode('help');
+  }
+  $('form').addEventListener('submit', e => { e.preventDefault(); audio(); const c = readForm(); store.set(KEY, c); start(c); });
+  $('how').onclick = () => help('menu'); $('how2').onclick = () => help('paused'); $('back').onclick = () => setMode(helpFrom);
+  $('pause').onclick = () => setMode('paused'); $('resume').onclick = () => { audio(); setMode('play'); };
+  $('quit').onclick = $('tomenu').onclick = demo; $('again').onclick = () => { audio(); start(cfg); };
+  $('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? 'Som desligado' : 'Som ligado'; $('mute').blur(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') setMode('paused'); });
+
+  // ---------- Comandos ----------
+  const dirs = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
+  const shots = { Space: 'drive', KeyJ: 'drive', KeyK: 'lob', KeyL: 'smash' };
+  const down = new Set();
+  let stick = { x: 0, z: 0 }, active = null;
+  function setInput() {
+    const h = c => Object.keys(dirs).some(k => dirs[k] === c && down.has(k)) ? 1 : 0;
+    const x = h('r') - h('l') + stick.x, z = h('d') - h('u') + stick.z, n = Math.max(1, Math.hypot(x, z));
+    if (game) { game.input.x = x / n; game.input.z = z / n; }
+  }
+  function press(id, type) { if (mode !== 'play') return; active = id; game.press(type); }
+  function release(id) { if (active !== id) return; active = null; if (mode === 'play') game.release(); }
+  function clearInput() {
+    down.clear(); stick = { x: 0, z: 0 }; active = null; setInput();
+    if (game) { game.charging = false; game.charge = 0; const p = game.players[0]; p.arm = null; p.pre = null; }
+    $('stick').firstElementChild.style.transform = '';
+    document.querySelectorAll('#btns button').forEach(b => b.classList.remove('on'));
+  }
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'KeyP' || e.code === 'Escape') {
+      if (e.repeat) return;
+      if (mode === 'play') setMode('paused'); else if (mode === 'paused') setMode('play'); else if (mode === 'help') setMode(helpFrom);
+      return;
+    }
+    if (mode !== 'play') return;
+    if (dirs[e.code]) { down.add(e.code); setInput(); e.preventDefault(); document.body.classList.remove('touch'); }
+    if (shots[e.code]) { e.preventDefault(); document.body.classList.remove('touch'); if (!e.repeat) press(e.code, shots[e.code]); }
+  });
+  addEventListener('keyup', e => { if (dirs[e.code]) { down.delete(e.code); setInput(); } if (shots[e.code]) release(e.code); });
+  addEventListener('blur', () => { if (mode === 'play') clearInput(); });
+  addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.add('touch'); }, true);
+  if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+  const st = $('stick'); let sid = null;
+  const mv = e => {
+    if (e.pointerId !== sid) return;
+    const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 50, y = (e.clientY - r.top - r.height / 2) / 50;
+    const n = Math.max(1, Math.hypot(x, y)); x /= n; y /= n;
+    st.firstElementChild.style.transform = `translate(${x * 40}px,${y * 40}px)`;
+    stick = Math.hypot(x, y) < 0.2 ? { x: 0, z: 0 } : { x, z: y }; setInput();
+  };
+  const off = e => { if (e.pointerId !== sid) return; sid = null; stick = { x: 0, z: 0 }; st.firstElementChild.style.transform = ''; setInput(); };
+  st.addEventListener('pointerdown', e => { sid = e.pointerId; st.setPointerCapture(sid); mv(e); e.preventDefault(); });
+  st.addEventListener('pointermove', mv); st.addEventListener('pointerup', off); st.addEventListener('pointercancel', off);
+  document.querySelectorAll('#btns button').forEach(b => {
+    const up = () => { b.classList.remove('on'); release(b.id); };
+    b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); b.classList.add('on'); press(b.id, b.dataset.s); e.preventDefault(); });
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  });
+
+  // ---------- Relógio ----------
+  let last = 0, acc = 0, carga = 0;
+  function frame(t) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.1, (t - last) / 1000 || 0); last = t;
+    const on = mode === 'play' || mode === 'menu';
+    if (on) {
+      slow = game.phase === 'dead' && game.phaseT < 0.35 ? 0.45 : 1;   // câmera lenta no fim do ponto
+      acc += dt * slow;
+      while (acc >= Padel.DT) { acc -= Padel.DT; game.step(); if (mode === 'end') break; }
+      hint();
+    }
+    if (carga < 1) { carga = scene.carga(); $('load').textContent = `Carregando os jogadores: ${Math.round(carga * 100)}%`; if (carga >= 1) show('load', false); }
+    scene.draw(game, on ? dt : 0, mode === 'menu' || (mode === 'help' && helpFrom === 'menu'), t / 1000);
+  }
+
+  function boot(d) {
+    const c = (d && d.cfg) || store.get(KEY);
+    if (c) {
+      for (const n of ['level', 'length', 'side']) { const i = [...document.querySelectorAll(`input[name=${n}]`)].find(x => x.value === c[n]); if (i) i.checked = true; }
+      $('assist').checked = c.assist !== false; $('golden').checked = !!c.golden;
+    }
+    try { scene = criarCena($('cv')); } catch (e) {
+      const p = document.querySelector('#form p'); p.textContent = window.THREE ? 'Seu navegador não conseguiu abrir o 3D. Ative a aceleração de hardware ou tente outro navegador.' : 'O 3D não carregou. Confira a internet e recarregue a página.';
+      $('play').disabled = true; return;
+    }
+    window.cenaInfo = scene.info;
+    if (d && d.match && d.match.winner < 0) { start(c, d.match); setMode('paused'); } else demo();
+    requestAnimationFrame(frame);
+  }
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => (mode === 'play' || mode === 'paused') ? { cfg, match: game.m } : { cfg: readForm() });
+  if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+}
