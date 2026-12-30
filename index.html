@@ -3,14 +3,19 @@
 <head>
 <meta charset="utf-8">
 <title>Bate no vidro</title>
-<meta name="claude:search" content="Jogo de padel em 3D para jogar no navegador contra o computador, em duplas. A pessoa saca, bate, dá lob e smash, usa as paredes de vidro e joga games e sets com a pontuação oficial, no teclado ou no toque. Jogadores realistas, rivais da Sexta à Primeira categoria com ranking pessoal, seis câmeras (dinâmica, TV, jogador, canto, lateral e de cima), quadra azul num clube entre árvores. Também: padel game, paddle, jogo de tênis com parede, sports game.">
+<meta name="claude:search" content="Jogo de padel em 3D para jogar no navegador contra o computador, em duplas. A pessoa saca, bate, dá lob e smash, usa as paredes de vidro e joga games e sets com a pontuação oficial, no teclado ou no toque. Jogadores realistas, rivais da Sexta à Primeira categoria com ranking pessoal, seis câmeras (dinâmica, TV, jogador, canto, lateral e de cima), quadra azul num clube entre árvores e logo com a bola amarela batendo no vidro. Também: padel game, paddle, jogo de tênis com parede, sports game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700;800&display=swap">
+<meta name="theme-color" content="#0b2f9e">
+<!--app-->
 <style>
-:root{--blue:#1746b8;--deep:#0d2a75;--coral:#e8643c;--ink:#10204a;--paper:#fff;--ball:#e4f222;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+@font-face{font-family:"Saira Condensed";font-weight:500;font-display:swap;src:url(lib/saira-500.woff2) format("woff2")}
+@font-face{font-family:"Saira Condensed";font-weight:600;font-display:swap;src:url(lib/saira-600.woff2) format("woff2")}
+@font-face{font-family:"Saira Condensed";font-weight:700;font-display:swap;src:url(lib/saira-700.woff2) format("woff2")}
+@font-face{font-family:"Saira Condensed";font-weight:800;font-display:swap;src:url(lib/saira-800.woff2) format("woff2")}
+:root{--blue:#1250d6;--deep:#0a1f63;--coral:#e8542c;--ink:#0b1a4a;--ball:#e2f41f;--vidro:linear-gradient(115deg,#fff0 56%,#ffffff17 56% 69%,#fff0 69% 73%,#ffffff17 73% 76%,#fff0 76%),linear-gradient(170deg,#1f63ee,#0b2f9e);--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:#9fc3dc;color:var(--ink);font:500 18px/1.35 "Saira Condensed","Arial Narrow",Arial,sans-serif;overflow:hidden;color-scheme:light;-webkit-user-select:none;user-select:none;touch-action:none}
+body{margin:0;background:#0b2f9e;color:var(--ink);font:500 18px/1.35 "Saira Condensed","Arial Narrow",Arial,sans-serif;overflow:hidden;color-scheme:light;-webkit-user-select:none;user-select:none;touch-action:none}
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible,label:focus-within{outline:3px solid var(--ball);outline-offset:2px}
@@ -28,6 +33,7 @@ button:focus-visible,label:focus-within{outline:3px solid var(--ball);outline-of
 #msg{position:fixed;left:0;right:0;top:25%;text-align:center;pointer-events:none;color:#fff;opacity:0;transform:translateY(8px);transition:opacity .15s,transform .15s}
 #msg.on{opacity:1;transform:none}
 #msg b{display:inline-block;background:var(--coral);padding:4px 22px 6px;font-size:clamp(30px,6vw,52px);font-weight:800;line-height:1.1;border-radius:6px}
+#msg.nosso b{background:var(--ball);color:var(--ink)}
 #msg span{display:table;margin:6px auto 0;background:var(--deep);padding:3px 14px;border-radius:5px;font-weight:600}
 #msg span:empty{display:none}
 #hint{position:fixed;left:50%;bottom:calc(18px + var(--sab));transform:translateX(-50%);background:var(--deep);color:#fff;padding:7px 16px;border-radius:6px;font-weight:600;text-align:center;max-width:calc(100% - 32px);width:max-content}
@@ -48,35 +54,52 @@ button:focus-visible,label:focus-within{outline:3px solid var(--ball);outline-of
 #bs{right:12px;top:0;width:70px;height:70px}
 .touch #hint{bottom:calc(196px + var(--sab))}.touch #bar{bottom:calc(244px + var(--sab))}
 .sheet{position:fixed;inset:0;overflow:auto;display:flex;touch-action:pan-y;padding:calc(16px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal))}
-.card{margin:auto auto auto clamp(0px,5vw,80px);width:min(440px,100%);background:#fff;border-radius:10px;padding:clamp(18px,3vw,30px);box-shadow:0 10px 0 #0d2a7533}
-h1,h2{font-weight:800;line-height:1;margin:0 0 6px;font-size:clamp(38px,6vw,52px);color:var(--blue)}
+.card{margin:auto auto auto clamp(0px,5vw,80px);width:min(440px,100%);background:var(--vidro);color:#fff;border:2px solid #bfeaff73;border-radius:12px;padding:clamp(16px,3vw,28px);box-shadow:0 14px 40px #0a1f6359}
+h1,h2{font-weight:800;line-height:1;margin:0 0 6px;font-size:clamp(38px,6vw,52px)}
+.topo{display:flex;align-items:center;gap:18px;margin-bottom:14px}.topo h1{flex:0 0 min(216px,52%);margin:0}.topo svg{display:block;width:100%}.topo p{margin:0}
 .card p{margin:0 0 14px}
 fieldset{border:0;padding:0;margin:0 0 10px}
 legend{font-weight:700;padding:0;margin-bottom:4px;width:100%}
-legend em{float:right;font-style:normal;font-weight:500}
-.seg{display:flex;background:#e3eafb;border-radius:6px;padding:3px}
+legend em{float:right;font-style:normal;font-weight:500;color:#dcebff}
+.seg{display:flex;background:#071a5599;border-radius:6px;padding:3px}
 .seg label{flex:1;text-align:center;border-radius:4px;cursor:pointer;position:relative}
 .seg input{position:absolute;opacity:0;inset:0}
 .seg span{display:block;padding:9px 4px;font-weight:600}
 .seis{flex-wrap:wrap}.seis label{flex:1 0 30%}
-.seis .venceu span::after{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:7px;background:var(--ball);box-shadow:inset 0 0 0 1.5px #7d8c00}
-.seg input:checked+span{background:var(--blue);color:#fff;border-radius:4px}
+.seis .venceu span::after{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:7px;background:var(--ball)}
+.seg input:checked+span{background:#fff;color:var(--ink);font-weight:700;border-radius:4px}.seis .venceu input:checked+span::after{box-shadow:0 0 0 1.5px var(--ink)}
 .chk{display:flex;gap:10px;align-items:center;min-height:42px;cursor:pointer}
-.chk input{width:22px;height:22px;accent-color:var(--blue);flex:none}
-.go{display:block;width:100%;min-height:54px;border-radius:6px;background:var(--coral);color:#fff;font-weight:800;font-size:24px;margin-top:10px}
-.go.alt{background:#e3eafb;color:var(--ink);font-size:19px;min-height:46px}
+.chk input{width:22px;height:22px;accent-color:var(--ball);flex:none}
+.go{display:block;width:100%;min-height:54px;border-radius:6px;background:var(--ball);color:var(--ink);font-weight:800;font-size:24px;margin-top:10px}
+.go.alt{background:#ffffff26;color:#fff;font-weight:700;font-size:19px;min-height:46px}.par{display:flex;gap:10px}.par .go{flex:1}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px;margin:0 0 12px}
-dt{font-weight:800;color:var(--blue)}dd{margin:0}
-small{display:block;margin-top:10px;font-size:15px}
-#subiu{background:var(--ball);border-radius:6px;padding:9px 14px;font-weight:700}
+dt{font-weight:800;color:var(--ball)}dd{margin:0}
+small{display:block;margin-top:12px;font-size:16px;color:#dcebff}
+ol{margin:0 0 12px;padding-left:22px}ol li{padding:4px 0}ol svg{width:20px;height:22px;vertical-align:-4px;margin:0 2px}
+#subiu{background:var(--ball);color:var(--ink);border-radius:6px;padding:9px 14px;font-weight:700}
 #stats{width:100%;border-collapse:collapse;margin:8px 0 6px}
-#stats td{padding:7px 4px;border-top:1px solid #d5def5;text-align:center;font-weight:700}
+#stats td{padding:7px 4px;border-top:1px solid #ffffff3d;text-align:center;font-weight:700}
 #stats td:first-child{text-align:left;font-weight:500}
 @media(max-width:520px){#score{font-size:16px}#score .n{min-width:96px}#score td{padding:4px 7px}#top{flex-direction:column}#top button{padding:0 10px;font-size:16px}}
+@media(max-height:760px){.card{padding-block:16px}.topo{margin-bottom:8px}.topo h1{flex-basis:min(168px,46%)}.seg span{padding:6px 4px}fieldset{margin-bottom:7px}.chk{min-height:36px}.go{min-height:48px;margin-top:8px}.go.alt{min-height:44px}small{margin-top:9px}}
 @media(max-height:480px){#msg{top:14%}.touch #hint{bottom:12px}.touch #bar{bottom:60px}}
+#nova{margin:0 0 12px}
+#abre{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:24px;overflow:hidden;color:#fff;background:linear-gradient(#2f7bff,#0b2f9e);transition:opacity .35s}
+#abre.sai{opacity:0;pointer-events:none}
+#abre::before{content:"";position:absolute;inset:0;background:linear-gradient(101deg,#fff0 74%,#9fe0ff42 74%),linear-gradient(101deg,#fff0 82%,#ffffff26 82% 88%,#fff0 88% 90%,#ffffff26 90% 91.5%,#fff0 91.5%),linear-gradient(176.6deg,#fff0 81%,#fff 81.1% 82.6%,#fff0 82.7%)}
+#abre>*{position:relative}#abre svg{width:min(520px,82vw,96vh);overflow:visible}
+#abre div{width:min(260px,60vw);height:8px;border-radius:4px;background:#071a5599;overflow:hidden}#abre i{display:block;height:100%;width:0;background:var(--ball)}
+#abre p{margin:0;font-size:18px;font-weight:600;background:var(--deep);padding:4px 14px;border-radius:5px}
+@media(prefers-reduced-motion:no-preference){#abre .bola{animation:voa .5s .15s cubic-bezier(.5,0,.9,.6) both}#abre .riscos{animation:surge .3s .62s both}#abre .vd{animation:treme .3s .63s}}
+@keyframes voa{from{transform:translate(-560px,-190px)}}@keyframes surge{from{opacity:0}}@keyframes treme{30%{transform:translateX(9px)}65%{transform:translateX(-4px)}}
 </style>
 </head>
 <body>
+<div id="abre">
+  <!--logo-abre--><svg viewBox="-6 -49 629 341" role="img" aria-label="Bate no vidro"><path class="letras" d="M0 94L23.8 -28.6L67.9 -28.6Q97.3 -28.6 91.3 2.2L91.3 2.2Q88.7 15.4 83.5 22.1Q78.3 28.8 69.3 31.1L69.3 31.1L69.1 31.8Q77.6 34.1 80.6 40.4Q83.5 46.8 80.7 61.2L80.7 61.2Q77.5 77.8 68.7 85.9Q59.9 94 44 94L44 94L0 94ZM50.5 20.4Q54.6 20.4 56.6 19.6Q58.7 18.8 59.8 16.3Q61 13.8 62.2 8.1L62.2 8.1Q63.3 2 63.2 -0.4Q63 -2.8 61.4 -3.6Q59.8 -4.4 55.3 -4.4L55.3 -4.4L47.1 -4.4L42.3 20.4L50.5 20.4ZM41.1 69.8Q45.5 69.8 47.6 69Q49.6 68.2 50.7 65.6Q51.8 63 53.1 56.7L53.1 56.7Q54.2 50.7 54 48Q53.8 45.3 52.1 44.5Q50.4 43.7 46.1 43.7L46.1 43.7L37.8 43.7L32.7 69.8L41.1 69.8ZM169.7 94L141 94L141.7 71.2L117.1 71.2L108.9 94L80.7 94L128.3 -28.6L169.8 -28.6L169.7 94ZM142.4 47.5L144.3 -2.6L143 -2.6L125.4 47.5L142.4 47.5ZM223.5 94L195 94L214 -3.5L191.7 -3.5L196.6 -28.6L269.5 -28.6L264.6 -3.5L242.5 -3.5L223.5 94ZM317.1 94L256 94L279.8 -28.6L341 -28.6L336.2 -4.2L303.6 -4.2L298.9 19.8L327.1 19.8L322.3 44.3L294.2 44.3L289.2 69.6L321.9 69.6L317.1 94ZM432.1 94L406.8 94L394.6 33.6L393.9 33.6L382.2 94L354.9 94L378.7 -28.6L406.2 -28.6L417.3 25.4L418.3 25.4L428.8 -28.6L455.9 -28.6L432.1 94ZM485.6 95.4Q466.6 95.4 459.6 89.8Q452.7 84.2 453.1 72.3Q453.4 60.5 458.8 32.7L458.8 32.7Q464.2 4.9 468.5 -7.1Q472.8 -19 481.9 -24.5Q491 -30.1 510 -30.1L510 -30.1Q529.1 -30.1 536.1 -24.5Q543.2 -19 542.8 -7.1Q542.5 4.9 537.1 32.7L537.1 32.7Q531.7 60.5 527.4 72.3Q523.1 84.2 513.9 89.8Q504.7 95.4 485.6 95.4L485.6 95.4ZM490.4 71Q496.1 71 498.3 69.2Q500.5 67.4 502.4 60.5Q504.3 53.5 508.4 32.7L508.4 32.7Q512.4 11.8 513.2 4.9Q514 -2.1 512.5 -3.9Q511 -5.6 505.3 -5.6L505.3 -5.6Q499.8 -5.6 497.5 -3.9Q495.3 -2.1 493.4 4.9Q491.6 11.8 487.5 32.7L487.5 32.7Q483.5 53.5 482.6 60.5Q481.8 67.4 483.3 69.2Q484.9 71 490.4 71L490.4 71ZM77.2 268L26.6 268L29.2 118L64.5 118L58.4 232.2L60.6 232.2L98.3 118L132.9 118L77.2 268ZM149.6 268L114.7 268L143.8 118L178.7 118L149.6 268ZM168.5 268L197.7 118L240 118Q263.8 118 272.6 124.6Q281.4 131.3 281.1 145.5Q280.7 159.6 274.2 193L274.2 193Q267.8 226.1 262.6 240.4Q257.5 254.7 246 261.4Q234.6 268 210.8 268L210.8 268L168.5 268ZM209 238.1L216.4 238.1Q224.3 238.1 227.2 236.1Q230.1 234 232.5 225.7Q234.8 217.4 239.6 193L239.6 193Q244.3 168.8 245.2 160.4Q246 152 243.8 149.9Q241.6 147.9 234 147.9L234 147.9L226.5 147.9L209 238.1ZM371.5 268L335.5 268L332.1 217.4L321 217.4L311.1 268L276.2 268L305.4 118L358.2 118Q374.5 118 381.9 123.5Q389.4 128.9 390.2 139.4Q391 149.8 387.5 167.7L387.5 167.7Q384.3 184.3 379.5 194.9Q374.7 205.4 365.4 210.9L365.4 210.9L371.5 268ZM335.7 188.4Q342.1 188.4 344.7 187.2Q347.3 186 349 182Q350.6 178 352.6 167.9L352.6 167.9Q354.5 157.9 354.5 154Q354.5 150 352.3 148.9Q350 147.7 343.7 147.7L343.7 147.7L334.5 147.7L326.6 188.4L335.7 188.4Z" fill="var(--letra,#fff)"/><g class="vd" fill="none" stroke="var(--vd,#9fe8ff)" stroke-width="9" stroke-linecap="round"><path d="M600.3 -44.6L535.7 288"/><path class="riscos" d="M576.4 170L600 145.5M577.9 189.7L615.5 184.4M578.4 207L604.4 222"/></g><g class="bola"><circle cx="479.1" cy="193" r="80" fill="#e2f41f"/><path d="M408.7 162.6Q463.1 193 408.7 223.4M549.5 162.6Q495.1 193 549.5 223.4" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/></g></svg><!--/logo-abre-->
+  <div role="progressbar" aria-label="Carregando o jogo"><i id="load"></i></div>
+  <p>Desenvolvido por Felipe R. Vinhas</p>
+</div>
 <canvas id="cv" aria-label="Quadra de padel em 3D"></canvas>
 
 <table id="score" hidden><tbody id="sb"></tbody></table>
@@ -90,8 +113,8 @@ small{display:block;margin-top:10px;font-size:15px}
 </div>
 
 <div class="sheet" id="menu"><form class="card" id="form">
-  <h1>Bate no vidro</h1>
-  <p>Padel em duplas: você e Nico contra Lia e Téo.</p>
+  <div class="topo"><h1><!--logo-menu--><svg viewBox="-6 -49 629 341" role="img" aria-label="Bate no vidro"><path d="M0 94L23.8 -28.6L67.9 -28.6Q97.3 -28.6 91.3 2.2L91.3 2.2Q88.7 15.4 83.5 22.1Q78.3 28.8 69.3 31.1L69.3 31.1L69.1 31.8Q77.6 34.1 80.6 40.4Q83.5 46.8 80.7 61.2L80.7 61.2Q77.5 77.8 68.7 85.9Q59.9 94 44 94L44 94L0 94ZM50.5 20.4Q54.6 20.4 56.6 19.6Q58.7 18.8 59.8 16.3Q61 13.8 62.2 8.1L62.2 8.1Q63.3 2 63.2 -0.4Q63 -2.8 61.4 -3.6Q59.8 -4.4 55.3 -4.4L55.3 -4.4L47.1 -4.4L42.3 20.4L50.5 20.4ZM41.1 69.8Q45.5 69.8 47.6 69Q49.6 68.2 50.7 65.6Q51.8 63 53.1 56.7L53.1 56.7Q54.2 50.7 54 48Q53.8 45.3 52.1 44.5Q50.4 43.7 46.1 43.7L46.1 43.7L37.8 43.7L32.7 69.8L41.1 69.8ZM169.7 94L141 94L141.7 71.2L117.1 71.2L108.9 94L80.7 94L128.3 -28.6L169.8 -28.6L169.7 94ZM142.4 47.5L144.3 -2.6L143 -2.6L125.4 47.5L142.4 47.5ZM223.5 94L195 94L214 -3.5L191.7 -3.5L196.6 -28.6L269.5 -28.6L264.6 -3.5L242.5 -3.5L223.5 94ZM317.1 94L256 94L279.8 -28.6L341 -28.6L336.2 -4.2L303.6 -4.2L298.9 19.8L327.1 19.8L322.3 44.3L294.2 44.3L289.2 69.6L321.9 69.6L317.1 94ZM432.1 94L406.8 94L394.6 33.6L393.9 33.6L382.2 94L354.9 94L378.7 -28.6L406.2 -28.6L417.3 25.4L418.3 25.4L428.8 -28.6L455.9 -28.6L432.1 94ZM485.6 95.4Q466.6 95.4 459.6 89.8Q452.7 84.2 453.1 72.3Q453.4 60.5 458.8 32.7L458.8 32.7Q464.2 4.9 468.5 -7.1Q472.8 -19 481.9 -24.5Q491 -30.1 510 -30.1L510 -30.1Q529.1 -30.1 536.1 -24.5Q543.2 -19 542.8 -7.1Q542.5 4.9 537.1 32.7L537.1 32.7Q531.7 60.5 527.4 72.3Q523.1 84.2 513.9 89.8Q504.7 95.4 485.6 95.4L485.6 95.4ZM490.4 71Q496.1 71 498.3 69.2Q500.5 67.4 502.4 60.5Q504.3 53.5 508.4 32.7L508.4 32.7Q512.4 11.8 513.2 4.9Q514 -2.1 512.5 -3.9Q511 -5.6 505.3 -5.6L505.3 -5.6Q499.8 -5.6 497.5 -3.9Q495.3 -2.1 493.4 4.9Q491.6 11.8 487.5 32.7L487.5 32.7Q483.5 53.5 482.6 60.5Q481.8 67.4 483.3 69.2Q484.9 71 490.4 71L490.4 71ZM77.2 268L26.6 268L29.2 118L64.5 118L58.4 232.2L60.6 232.2L98.3 118L132.9 118L77.2 268ZM149.6 268L114.7 268L143.8 118L178.7 118L149.6 268ZM168.5 268L197.7 118L240 118Q263.8 118 272.6 124.6Q281.4 131.3 281.1 145.5Q280.7 159.6 274.2 193L274.2 193Q267.8 226.1 262.6 240.4Q257.5 254.7 246 261.4Q234.6 268 210.8 268L210.8 268L168.5 268ZM209 238.1L216.4 238.1Q224.3 238.1 227.2 236.1Q230.1 234 232.5 225.7Q234.8 217.4 239.6 193L239.6 193Q244.3 168.8 245.2 160.4Q246 152 243.8 149.9Q241.6 147.9 234 147.9L234 147.9L226.5 147.9L209 238.1ZM371.5 268L335.5 268L332.1 217.4L321 217.4L311.1 268L276.2 268L305.4 118L358.2 118Q374.5 118 381.9 123.5Q389.4 128.9 390.2 139.4Q391 149.8 387.5 167.7L387.5 167.7Q384.3 184.3 379.5 194.9Q374.7 205.4 365.4 210.9L365.4 210.9L371.5 268ZM335.7 188.4Q342.1 188.4 344.7 187.2Q347.3 186 349 182Q350.6 178 352.6 167.9L352.6 167.9Q354.5 157.9 354.5 154Q354.5 150 352.3 148.9Q350 147.7 343.7 147.7L343.7 147.7L334.5 147.7L326.6 188.4L335.7 188.4Z" fill="var(--letra,#fff)"/><g fill="none" stroke="var(--vd,#9fe8ff)" stroke-width="9" stroke-linecap="round"><path d="M600.3 -44.6L535.7 288"/><path d="M576.4 170L600 145.5M577.9 189.7L615.5 184.4M578.4 207L604.4 222"/></g><g><circle cx="479.1" cy="193" r="80" fill="#e2f41f"/><path d="M408.7 162.6Q463.1 193 408.7 223.4M549.5 162.6Q495.1 193 549.5 223.4" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/></g></svg><!--/logo-menu--></h1><p>Padel em duplas: você e Nico contra Lia e Téo.</p></div>
+  <button class="go alt" id="nova" type="button" hidden>Atualizar para a versão nova</button>
   <fieldset><legend>Categoria<em id="rank"></em></legend><div class="seg seis">
     <label><input type="radio" name="level" id="l1" value="sexta" checked><span>Sexta</span></label>
     <label><input type="radio" name="level" id="l2" value="quinta"><span>Quinta</span></label>
@@ -109,8 +132,8 @@ small{display:block;margin-top:10px;font-size:15px}
   <label class="chk"><input type="checkbox" id="assist" checked>Correr sozinho até a bola (eu só mando no golpe)</label>
   <label class="chk"><input type="checkbox" id="golden">Ponto de ouro no 40 a 40</label>
   <button class="go" id="play" type="submit">Jogar</button>
-  <button class="go alt" id="how" type="button">Como jogar</button>
-  <small id="load" role="status">Carregando os jogadores</small>
+  <div class="par"><button class="go alt" id="how" type="button">Como jogar</button><button class="go alt" id="inst" type="button" hidden>Instalar o jogo</button></div>
+  <small>Desenvolvido por Felipe R. Vinhas</small>
 </form></div>
 
 <div class="sheet" id="help" hidden><div class="card">
@@ -119,6 +142,13 @@ small{display:block;margin-top:10px;font-size:15px}
   <p>Aperte antes de a bola chegar e segure: quanto mais cedo, mais forte. As setas miram na hora do golpe.</p>
   <p>A bola precisa quicar no chão antes de tocar no vidro. Depois do quique, espere: ela volta do vidro e você ainda pode bater.</p>
   <button class="go" id="back" type="button">Entendi</button>
+</div></div>
+
+<div class="sheet" id="instalar" hidden><div class="card">
+  <h2>Instalar o jogo</h2>
+  <p>Ele vira um ícone no seu celular, abre em tela cheia e funciona sem internet.</p>
+  <ol id="passos"></ol>
+  <button class="go" id="back2" type="button">Entendi</button>
 </div></div>
 
 <div class="sheet" id="paused" hidden><div class="card">
@@ -137,10 +167,12 @@ small{display:block;margin-top:10px;font-size:15px}
   <button class="go alt" id="tomenu" type="button">Mudar opções</button>
 </div></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="lib/three.min.js"></script>
+<script src="marca.js"></script>
 <script src="sim.js"></script>
 <script src="jogadores.js"></script>
 <script src="cena.js"></script>
 <script src="jogo.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

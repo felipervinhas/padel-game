@@ -1,5 +1,5 @@
 <!DOCTYPE html><html><meta charset="utf-8"><title>Teste de poses</title><style>body{margin:0;background:#9bc}#l{position:fixed;left:8px;top:6px;font:14px sans-serif;white-space:pre}</style><canvas id="c"></canvas><div id="l"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="jogadores.js"></script><script>
+<script src="lib/three.min.js"></script><script src="jogadores.js"></script><script>
 const T=THREE,r=new T.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});r.setSize(innerWidth,innerHeight);r.outputEncoding=T.sRGBEncoding;
 const sc=new T.Scene();sc.background=new T.Color(0x8fb4d8);sc.add(new T.HemisphereLight(0xe6f6ff,0xe09a78,.85));const s=new T.DirectionalLight(0xfff0d6,1.15);s.position.set(-11,19,8);sc.add(s);
 const fl=new T.Mesh(new T.PlaneGeometry(40,40),new T.MeshLambertMaterial({color:0x0b2a8a}));fl.rotation.x=-Math.PI/2;sc.add(fl);

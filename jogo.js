@@ -46,7 +46,8 @@
 
   // ---------- Placar e avisos ----------
   let mt = 0;
-  function say(big, small, ms) {
+  function say(big, small, ms, nosso) {
+    $('msg').classList.toggle('nosso', !!nosso);
     $('msg').children[0].textContent = big; $('msg').children[1].textContent = small || '';
     $('msg').classList.add('on'); clearTimeout(mt); mt = setTimeout(() => $('msg').classList.remove('on'), ms || 1500);
   }
@@ -82,7 +83,7 @@
       const us = d.winner === 0, m = game.m;
       const tail = { game: us ? 'Game de vocês' : 'Game dos rivais', set: us ? 'Set de vocês' : 'Set dos rivais', match: us ? 'Vitória!' : 'Fim de jogo' }[d.res];
       const l = Padel.pointLabels(m), who = us ? 'Ponto de vocês' : 'Ponto dos rivais';
-      say(d.why, tail || `${who}: ${l[0] === l[1] && l[0] === '40' ? 'iguais' : l.join(' a ')}`, 1900);
+      say(d.why, tail || `${who}: ${l[0] === l[1] && l[0] === '40' ? 'iguais' : l.join(' a ')}`, 1900, us);
       sfx.point(us);
       if (d.res === 'game' && m.tb) setTimeout(() => mode === 'play' && say('Tie-break', 'Até 7 pontos'), 2000);
       board();
@@ -108,11 +109,11 @@
   }
   function setMode(m) {
     mode = m;
-    for (const s of ['menu', 'help', 'paused', 'end']) show(s, m === s);
+    for (const s of ['menu', 'help', 'instalar', 'paused', 'end']) show(s, m === s);
     const inGame = m === 'play' || m === 'paused' || m === 'end' || (m === 'help' && helpFrom === 'paused');
     show('score', inGame); show('top', m === 'play'); show('touch', m === 'play');
     if (m !== 'play') { show('hint', false); show('bar', false); lastHint = null; $('msg').classList.remove('on'); clearInput(); }
-    const f = { menu: 'play', help: 'back', paused: 'resume', end: $('next').hidden ? 'again' : 'next' }[m];
+    const f = { menu: 'play', help: 'back', instalar: 'back2', paused: 'resume', end: $('next').hidden ? 'again' : 'next' }[m];
     if (f) $(f).focus({ preventScroll: true }); else document.activeElement && document.activeElement.blur();
   }
   function demo() { ranking(); game = Padel.createGame({ level: 'terceira', length: 'completa', demo: true }, onEvent); setMode('menu'); }
@@ -139,6 +140,7 @@
   }
   $('form').addEventListener('submit', e => { e.preventDefault(); audio(); const c = readForm(); store.set(KEY, c); start(c); });
   $('how').onclick = () => help('menu'); $('how2').onclick = () => help('paused'); $('back').onclick = () => setMode(helpFrom);
+  $('back2').onclick = () => setMode('menu'); window.telaInstalar = () => setMode('instalar');
   $('pause').onclick = () => setMode('paused'); $('resume').onclick = () => { audio(); setMode('play'); };
   $('quit').onclick = $('tomenu').onclick = demo; $('again').onclick = () => { audio(); start(cfg); };
   $('next').onclick = () => { audio(); const i = Padel.catIndex(cfg.level) + 1; marca(i); cfg.level = CATS[i].id; store.set(KEY, cfg); start(cfg); };
@@ -171,7 +173,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'KeyP' || e.code === 'Escape') {
       if (e.repeat) return;
-      if (mode === 'play') setMode('paused'); else if (mode === 'paused') setMode('play'); else if (mode === 'help') setMode(helpFrom);
+      if (mode === 'play') setMode('paused'); else if (mode === 'paused') setMode('play'); else if (mode === 'help') setMode(helpFrom); else if (mode === 'instalar') setMode('menu');
       return;
     }
     if (mode !== 'play') return;
@@ -208,7 +210,8 @@
   });
 
   // ---------- Relógio ----------
-  let last = 0, acc = 0, carga = 0;
+  let last = 0, acc = 0, abrindo = true;
+  function fechaAbertura() { abrindo = false; $('abre').classList.add('sai'); setTimeout(() => show('abre', false), 400); }
   function frame(t) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (t - last) / 1000 || 0); last = t;
@@ -220,8 +223,8 @@
       while (acc >= Padel.DT) { acc -= Padel.DT; game.step(); if (mode === 'end') break; }
       hint();
     }
-    if (carga < 1) { carga = scene.carga(); $('load').textContent = `Carregando os jogadores: ${Math.round(carga * 100)}%`; if (carga >= 1) show('load', false); }
-    scene.draw(game, on ? dt : 0, mode === 'menu' || (mode === 'help' && helpFrom === 'menu'), t / 1000);
+    if (abrindo) { const c = scene.carga(); $('load').style.width = c * 100 + '%'; if (c >= 1 && t > 1700) fechaAbertura(); }
+    scene.draw(game, on ? dt : 0, mode === 'menu' || mode === 'instalar' || (mode === 'help' && helpFrom === 'menu'), t / 1000);
   }
 
   function boot(d) {
@@ -233,7 +236,7 @@
       $('assist').checked = c.assist !== false; $('golden').checked = !!c.golden;
     }
     try { scene = criarCena($('cv')); } catch (e) {
-      const p = document.querySelector('#form p'); p.textContent = window.THREE ? 'Seu navegador não conseguiu abrir o 3D. Ative a aceleração de hardware ou tente outro navegador.' : 'O 3D não carregou. Confira a internet e recarregue a página.';
+      const p = document.querySelector('#form p'); fechaAbertura(); p.textContent = window.THREE ? 'Seu navegador não conseguiu abrir o 3D. Ative a aceleração de hardware ou tente outro navegador.' : 'O 3D não carregou. Confira a internet e recarregue a página.';
       $('play').disabled = true; return;
     }
     window.cenaInfo = scene.info; camera(String((d && d.vista) || store.get(KEY + '-camera')));

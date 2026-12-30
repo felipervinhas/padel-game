@@ -1,17 +1,23 @@
 # Bate no vidro
 
-Jogo de padel em 3D no navegador, em duplas, contra o computador.
+Jogo de padel em 3D no navegador, em duplas, contra o computador. Dá para instalar no celular pelo link e jogar sem internet.
+
+Desenvolvido por Felipe R. Vinhas.
 
 - `index.html`: página, menus e placar
 - `sim.js`: física, regras, placar, jogadores do computador e as seis categorias, em `CATS` (não desenha nada)
 - `cena.js`: quadra, entorno, as seis câmeras e efeitos
 - `jogadores.js`: atletas realistas e golpes
 - `jogo.js`: comandos, som e telas
+- `app.js`: botão de instalar, uso sem internet e aviso de versão nova
+- `publicar.mjs`: monta em `dist/` a versão que vai para a internet, com a ficha do app e o `sw.js`
+- `marca.js`, `marca/` e `icones/`: logo e ícones, gerados por `node conversor/marca.mjs`
+- `lib/`: three.js r128 e a fonte Saira Condensed, com as licenças
 - `teste.js`: `node teste.js` confere o placar e simula partidas em cada categoria (`node teste.js 40 primeira` mede uma só)
 - `conversor/`: gera `modelos/` a partir dos originais (que ficam fora do git, por peso)
 
 Para rodar no computador: `python -m http.server 8791` e abrir http://localhost:8791
 
-Publicação: AWS Amplify, com as instruções em `amplify.yml`.
+Publicação: AWS Amplify, com as instruções em `amplify.yml`. A cada envio, quem já instalou recebe a versão nova sozinho. Com domínio próprio, preencha a variável `SITE_URL` no Amplify, para a imagem aparecer ao mandar o link.
 
 Atletas: Microsoft Rocketbox, licença MIT (`modelos/LICENCA-ROCKETBOX.md`).

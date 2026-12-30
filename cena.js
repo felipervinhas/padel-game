@@ -115,15 +115,21 @@ function criarCena(canvas) {
     x.strokeStyle = 'rgba(40,40,38,.4)'; x.lineWidth = 3; x.strokeRect(0, 0, w, h);
   }), 7, 10);
 
-  // Lona verde em volta, como nos clubes: a bola aparece bem na frente dela
+  // Lona azul-escura em volta, como nos clubes: a bola aparece bem na frente dela.
+  // No logo da lona a bola é clara, não amarela, para ninguém confundir com a bola do jogo.
   const lona = (w, letras) => tex(w, 205, (x, W0, h) => {
     const pinta = () => {
-      x.fillStyle = '#153a2b'; x.fillRect(0, 0, W0, h);
+      x.fillStyle = '#10256b'; x.fillRect(0, 0, W0, h);
       for (let i = 0; i < W0; i += 4) { x.fillStyle = `rgba(${Math.sin(i * 0.05) + Math.sin(i * 0.021) > 0 ? '255,255,255' : '0,0,0'},${Math.abs(Math.sin(i * 0.05) + Math.sin(i * 0.021)) * 0.03})`; x.fillRect(i, 0, 4, h); }
       x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(0, h - 10, W0, 10); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(0, 0, W0, 5);
-      if (letras) { x.fillStyle = '#e9efe9'; x.font = '800 104px "Saira Condensed","Arial Narrow",Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BATE NO VIDRO', W0 / 2, h / 2 + 4); }
+      if (letras) {
+        const m = MARCA_PLACA, k = h * 0.72 / m.caixa[3], cor = '#e6eeff', L = c => new Path2D(c);
+        x.save(); x.translate((W0 - m.caixa[2] * k) / 2, h * 0.14); x.scale(k, k); x.translate(-m.caixa[0], -m.caixa[1]);
+        x.fillStyle = cor; x.fill(L(m.letras)); x.beginPath(); x.arc(...m.bola, 0, 7); x.fill();
+        x.lineWidth = 9; x.lineCap = 'round'; x.strokeStyle = '#10256b'; x.stroke(L(m.costura)); x.strokeStyle = '#7fc6ee'; x.stroke(L(m.vidro)); x.stroke(L(m.riscos)); x.restore();
+      }
     };
-    pinta(); if (letras && document.fonts) document.fonts.load('800 104px "Saira Condensed"').then(() => { pinta(); comLetras.needsUpdate = true; }, () => {});
+    pinta();
   });
   const comLetras = lona(2048, true), lisa = lona(512); lisa.wrapS = T.RepeatWrapping;
   const cerca = (w, map, x, z, ry) => { const o = add(new T.PlaneGeometry(w, 2.4), new T.MeshLambertMaterial({ map }), x, 1.2, z, null, 0); o.rotation.y = ry; o.receiveShadow = false; if (map === lisa) { const u = o.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, u.getX(i) * w / 6); } };
