@@ -112,11 +112,25 @@
     let h = '';
     if (mode === 'play' && game.phase === 'serve' && game.server === 0)
       h = game.charging ? 'Solte dentro da marca amarela' : touch() ? 'Segure Bater para sacar' : 'Segure Espaço para sacar';
-    else if (mode === 'play' && game.m.stats.points[0] + game.m.stats.points[1] < 4 && game.phase === 'rally' && game.rally.last !== 0 && game.players[0].plan && !game.players[0].arm)
-      h = game.players[0].plan.y > 1.8 ? (touch() ? 'Bola alta: Smash!' : 'Bola alta: tecla L!') : touch() ? 'É sua: segure Bater!' : 'É sua: segure Espaço!';
+    else if (mode === 'play' && game.m.stats.points[0] + game.m.stats.points[1] < 4 && game.phase === 'rally' && game.rally.last !== 0 && game.players[0].plan)
+      h = game.players[0].arm ? (game.players[0].arm.held ? 'Solte na marca amarela' : '') : game.players[0].plan.y > 1.8 ? (touch() ? 'Bola alta: Smash!' : 'Bola alta: tecla L!') : touch() ? 'É sua: segure Bater!' : 'É sua: segure Espaço!';
     if (h !== lastHint) { lastHint = h; $('hint').textContent = h; show('hint', !!h); }
     show('bar', mode === 'play' && game.charging);
     if (game.charging) $('bar').firstElementChild.style.width = Math.min(100, game.charge / 1.12 * 100) + '%';
+  }
+  // A força do golpe sobe ao lado da pessoa enquanto ela segura o botão; ao bater, fica mais um instante para dar para ver onde parou
+  let forca = null;
+  function medidor(t) {
+    const a = game.phase === 'rally' && game.players[0].arm, f = $('forca');
+    if (a) forca = { c: a.c, ate: t + 350 }; else if (forca && t > forca.ate) forca = null;
+    if (f.hidden === !!forca) show('forca', !!forca);
+    if (!forca) return;
+    const c = scene.cabeca(game.players[0]), h = Math.max(74, Math.min(170, c.ppm * 1.15)), vao = Math.max(34, c.ppm * 0.62), fora = c.atras || c.x < 0 || c.x > innerWidth;
+    let x = c.x - vao - 9; if (x < 10) x = c.x + vao - 9;
+    x = Math.max(10, Math.min(innerWidth - 28, fora ? (c.atras ? innerWidth - c.x : c.x) : x));
+    const y = Math.max(90, Math.min(innerHeight - h - (touch() && innerHeight > innerWidth ? 240 : 100), c.y + c.ppm * 0.2));
+    f.style.height = h + 'px'; f.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
+    f.className = forca.c > Padel.CERTA[1] ? 'passou' : forca.c >= Padel.CERTA[0] ? 'certa' : ''; f.firstElementChild.style.height = Math.min(100, forca.c / 1.12 * 100) + '%';
   }
 
   function onEvent(e, d) {
@@ -135,7 +149,7 @@
       const us = d.winner === 0, m = game.m;
       const tail = { game: us ? 'Game de vocês' : 'Game dos rivais', set: us ? 'Set de vocês' : 'Set dos rivais', match: us ? 'Vitória!' : 'Fim de jogo' }[d.res];
       const l = Padel.pointLabels(m), who = us ? 'Ponto de vocês' : 'Ponto dos rivais';
-      say(d.why, tail || `${who}: ${l[0] === l[1] && l[0] === '40' ? 'iguais' : l.join(' a ')}`, 1600, us);
+      say(d.passou ? 'Forte demais' : d.why, tail || `${who}: ${l[0] === l[1] && l[0] === '40' ? 'iguais' : l.join(' a ')}`, 1600, us);
       sfx.point(us);
       if (d.res === 'game' && m.tb) setTimeout(() => mode === 'play' && say('Tie-break', 'Até 7 pontos'), 1700);
       board();
@@ -164,7 +178,7 @@
     for (const s of ['menu', 'help', 'instalar', 'paused', 'end']) show(s, m === s);
     const inGame = m === 'play' || m === 'paused' || m === 'end' || (m === 'help' && helpFrom === 'paused');
     show('score', inGame); show('top', m === 'play'); show('touch', m === 'play');
-    if (m !== 'play') { show('hint', false); show('bar', false); lastHint = null; $('msg').classList.remove('on'); clearInput(); cala(); }
+    if (m !== 'play') { show('hint', false); show('bar', false); show('forca', false); forca = null; lastHint = null; $('msg').classList.remove('on'); clearInput(); cala(); }
     show('falas', m === 'play');
     const f = { menu: 'play', help: 'back', instalar: 'back2', paused: 'resume', end: $('next').hidden ? 'again' : 'next' }[m];
     if (f) $(f).focus({ preventScroll: true }); else document.activeElement && document.activeElement.blur();
@@ -187,8 +201,8 @@
   }
   function help(from) {
     helpFrom = from;
-    const k = touch() ? [['Arraste o dedo', 'Anda e mira, em qualquer lugar da tela'], ['Bater', 'Golpe normal, voleio e saque'], ['Lob', 'Por cima dos rivais que estão na rede'], ['Smash', 'Bola alta com força. Em bola baixa, deixadinha']]
-      : [['Setas ou WASD', 'Anda e mira'], ['Espaço ou J', 'Golpe normal, voleio e saque'], ['K', 'Lob, por cima dos rivais que estão na rede'], ['L', 'Smash em bola alta. Em bola baixa, deixadinha'], ['C', 'Troca a câmera'], ['P', 'Pausa']];
+    const k = touch() ? [['Arraste o dedo', 'Anda e mira, em qualquer lugar da tela'], ['Bater', 'Golpe normal, voleio e saque'], ['Lob', 'Por cima dos rivais. Fraco sai curto, e eles matam a bola'], ['Smash', 'Bola alta. Na marca, pode sair da quadra. Em bola baixa, deixadinha']]
+      : [['Setas ou WASD', 'Anda e mira'], ['Espaço ou J', 'Golpe normal, voleio e saque'], ['K', 'Lob, por cima dos rivais. Fraco sai curto, e eles matam a bola'], ['L', 'Smash em bola alta. Na marca, pode sair da quadra. Em bola baixa, deixadinha'], ['C', 'Troca a câmera'], ['P', 'Pausa']];
     $('keys').innerHTML = k.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
     setMode('help');
   }
@@ -280,7 +294,7 @@
     }
     if (abrindo) { const c = scene.carga(); $('load').style.width = c * 100 + '%'; if (c >= 1 && t > 1700) fechaAbertura(); }
     scene.draw(game, on ? dt : 0, mode === 'menu' || mode === 'instalar' || (mode === 'help' && helpFrom === 'menu'), t / 1000);
-    if (mode === 'play') baloes();
+    if (mode === 'play') { baloes(); medidor(t); }
   }
 
   function boot(d) {

@@ -44,7 +44,7 @@
         l = porTres ? ['Pra fora da quadra! Que isso!'] : g.rally.lastType === 'smash' ? ['Que pancada!', 'Que smash!'] : quem === NICO ? ['Que bola!', 'Boa demais!', 'Craque!'] : ['Boa, Nico!', 'Que bola, Nico!'];
         volta = quem === NICO ? ['Valeu, Nico!', 'Vamos!'] : ['Valeu!', 'Bora, mais uma!'];
       } else if (nosso) { l = ['Isso!', 'Boa, aperta neles!', 'Eles sentiram!']; volta = sorte(0.5) ? ['Vamos!', 'Bora!'] : null; }
-      else if (erro) { quem = autor; l = quem === NICO ? ['Foi mal!', 'Erro meu!'] : ['Foi mal!', 'Essa eu devia ter acertado.']; volta = quem === NICO ? ['Relaxa, Nico!', 'Tranquilo, próxima!'] : ['Relaxa!', 'Acontece! Próxima.']; }
+      else if (erro) { quem = autor; l = quem === NICO ? ['Foi mal!', 'Erro meu!'] : ['Foi mal!', 'Essa eu devia ter acertado.']; volta = quem === NICO ? ['Relaxa, Nico!', 'Tranquilo, próxima!'] : d.passou ? ['Calma, só coloca.'] : ['Relaxa!', 'Acontece! Próxima.']; }
       else { l = ['Que bola deles.', 'Essa foi boa, vai.']; volta = ['Vamos buscar!', 'Bora, próxima!']; }
       if (d.shots >= 24) l = ['Ufa, que ponto!', 'Essa cansou!'];
       if (d.res === 'game') volta = nosso ? ['Game nosso!'] : ['Bora buscar o próximo game.'];

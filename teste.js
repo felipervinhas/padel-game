@@ -77,6 +77,36 @@ function play(cfg, erra) {
   assert(falas > 30 && certas > 0); console.log('conversa ok:', falas, 'falas,', certas, 'dicas de bola fora, todas certas');
 }
 
+// Força do golpe: tocar manda fraca, soltar na marca manda forte, e segurar demais erra mais
+{
+  const jeito = solta => {
+    const r = { v: {}, n: {}, pts: 0, fora: 0, ganhos: 0 };
+    for (let i = 0; i < 5; i++) {
+      let over = false;
+      const g = P.createGame({ level: 'terceira', length: 'rapida', assist: true, side: 'direita' }, (e, d) => {
+        if (e === 'hit' && !d.id && d.type !== 'serve') { r.v[d.type] = (r.v[d.type] || 0) + Math.hypot(g.ball.vx, g.ball.vz); r.n[d.type] = (r.n[d.type] || 0) + 1; }
+        if (e === 'point') { r.pts++; r.fora += d.passou; r.ganhos += d.winner === 0; }
+        if (e === 'over') over = true;
+      });
+      for (let n = 0; !over && n < 432000; n++) {
+        const p = g.players[0];
+        if (g.phase === 'serve' && g.server === 0) { if (!g.charging) g.press('drive'); else if (g.charge > 0.78) g.release(); }
+        if (g.phase === 'rally' && p.plan && !p.arm && g.rally.last !== 0) { g.input.x = Math.random() * 2 - 1; g.press(p.plan.y > 1.8 ? 'smash' : Math.random() < 0.3 ? 'lob' : 'drive'); }
+        if (p.arm && p.arm.held && p.arm.c >= solta) g.release();
+        if (!p.arm) g.input.x = 0;
+        g.step();
+      }
+      assert(over);
+    }
+    for (const k in r.v) r.v[k] /= r.n[k];
+    return r;
+  };
+  const toque = jeito(0.05), marca = jeito(0.78), demais = jeito(9), pc = r => Math.round(100 * r.ganhos / r.pts) + '%';
+  assert(marca.v.drive > toque.v.drive + 4 && marca.v.smash > toque.v.smash + 8, 'a força não muda o golpe');
+  assert(!toque.fora && !marca.fora && demais.fora > 0, 'só segurar demais pode mandar a bola longe');
+  console.log(`força ok: Bater de ${toque.v.drive.toFixed(0)} a ${marca.v.drive.toFixed(0)} m/s; pontos: toque ${pc(toque)}, na marca ${pc(marca)}, segurando demais ${pc(demais)}`);
+}
+
 const N = +process.argv[2] || 8, so = process.argv[3], tabela = {};
 assert.equal(P.CATS.length, 6); assert.equal(P.catIndex('dificil'), 3); assert.equal(P.catIndex('primeira'), 5); assert.equal(P.catIndex(undefined), 0);
 for (const { id } of P.CATS) if (!so || so === id) for (const quem of ['computador', 'craque', 'bom', 'amador']) {

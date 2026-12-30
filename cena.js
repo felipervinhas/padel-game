@@ -468,7 +468,7 @@ function criarCena(canvas) {
     me.visible = !!h.human; me.position.x = h.x; me.position.z = h.z;
     const mine = h.human && live && h.plan && g.rally.last !== 0;
     me.material.color.setHex(mine ? 0xe4f222 : 0xffffff);
-    const ch = h.arm ? Math.min(1, 0.3 + (g.t - h.arm.t0) * 1.1) : 0;
+    const ch = h.arm ? 0.3 + Math.min(1, h.arm.c / Padel.CERTA[1]) * 0.7 : 0;
     power.visible = ch > 0; power.position.x = h.x; power.position.z = h.z; power.scale.setScalar(0.85 + ch * 0.4);
     land.visible = live && !!g.landing && g.rally.bounces === 0;
     if (land.visible) { land.position.x = g.landing.x; land.position.z = g.landing.z; land.scale.setScalar(1 + 0.18 * Math.sin(now * 12)); land.material.color.setHex(g.landing.z > 0 ? 0xe4f222 : 0xffffff); }

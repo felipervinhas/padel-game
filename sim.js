@@ -11,6 +11,7 @@
   const BACK_TOP = 4;
   const sideGlass = (z, y) => { const a = Math.abs(z); return a > 8 ? y < 3 : a > 6 ? y < 2 : false; };
 
+  const CERTA = [0.69, 0.88];      // a marca amarela da barra: força cheia sem perder a mira (vale para o saque e para os golpes)
   // Categorias, da mais fácil para a mais difícil. speed = corrida (m/s), react = demora para reagir (s),
   // sd = imprecisão, power = força, brain = escolha do lado vazio, miss = chance de errar feio,
   // canto = o quanto abre a bola, mao = imprecisão da pessoa (a pressão aumenta com a categoria)
@@ -199,7 +200,7 @@
       g.result = res; g.landing = null; g.fest = res === 'match' ? winner : -1;     // só comemora quem vence a partida
       P.forEach(p => { p.plan = null; p.arm = null; });
       setPhase('dead');
-      emit('point', { winner, why, kind, res, shots: g.shots });
+      emit('point', { winner, why, kind, res, shots: g.shots, passou: !!g.rally.passou && why === 'Fora' });
     }
     function serveFault(why) {
       if (g.second) { endRally(1 - g.rally.last, 'Dupla falta', 'error'); return; }
@@ -254,6 +255,7 @@
       if (land) g.landing = land;
       return out;
     }
+    const dentro = () => g.rally.bounces > 0 || (g.path.length > 0 && g.path[g.path.length - 1].b > 0);
     // Melhor ponto da trajetória para o jogador p bater.
     function evaluate(p, delay) {
       const d = sgn(p.team), wantHigh = p.arm && p.arm.type === 'smash';
@@ -282,6 +284,7 @@
     }
     function assign(team, delay) {
       const two = P.filter(p => p.team === team);
+      if (g.rally.deixa && !dentro()) return two.forEach(p => { p.plan = null; });      // os rivais veem que a bola vai para fora e não batem
       const e = two.map(p => evaluate(p, g.rally.serve && p.id !== g.receiver ? 9 : delay));
       const v = two.map((p, i) => (e[i] ? e[i].q + (e[i].x * p.lane > -0.2 ? 0.7 : 0) : -99));
       if (g.rally.serve) v[two.findIndex(p => p.id !== g.receiver)] = -999;
@@ -297,17 +300,18 @@
     }
 
     // ---------- Golpes ----------
-    function strike(p, type, tx, depth, power, sd) {
+    function strike(p, type, tx, depth, power, sd, passou = 0) {
       const d = -sgn(p.team), from = { x: B.x, y: B.y, z: B.z };
-      const az = Math.abs(from.z);
+      const az = Math.abs(from.z), h = p.human;      // na mão da pessoa a força muda mais coisa: fraca sai lenta e curta, forte sai rápida e funda
       let shot = type, tz, v, clear = 0.12, kick = 1, T = 0;
       if (type === 'smash' && from.y < 1.65) shot = 'drop';
       if (type === 'drive' && from.y > 1.75) shot = 'bandeja';
-      if (shot === 'drive') { tz = 6.3 + depth * 1.9; v = lerp(12, 19, power); if (g.rally.bounces === 0) { shot = 'volley'; v = lerp(11, 16.5, power); } }
-      else if (shot === 'bandeja') { tz = 7.2 + depth * 1.2; v = lerp(13, 18, power); }
-      else if (shot === 'lob') { tz = 7.9 + depth * 0.8; T = 1.85 + 0.25 * power; }
-      else if (shot === 'drop') { tz = 2.3 + depth * 0.6; v = 7.5; clear = 0.2; }
-      else { tz = 5 + depth * 1.5 + az * 0.1; v = lerp(20, 32, power); if (power > 0.7 && az < 5) kick = 1.45; }
+      if (shot === 'drive') { tz = 6.3 + depth * 1.9; v = lerp(12, 19, power); if (g.rally.bounces === 0) { shot = 'volley'; v = lerp(11, 16.5, power); } if (h) { tz -= (1 - power) * 2.2; v = shot === 'volley' ? lerp(9.5, 17.5, power) : lerp(11, 20, power); } }
+      else if (shot === 'bandeja') { tz = 7.2 + depth * 1.2; v = lerp(h ? 11.5 : 13, h ? 19 : 18, power); }
+      else if (shot === 'lob') { tz = 7.9 + depth * 0.8; T = 1.85 + 0.25 * power; if (h) { tz -= (1 - power) * 2; T = lerp(1.4, 2.15, power); } }
+      else if (shot === 'drop') { tz = 2.3 + depth * 0.6 + (h ? power - 0.5 : 0); v = 7.5; clear = 0.2; }
+      else { tz = 5 + depth * 1.5 + az * 0.1; v = lerp(h ? 15 : 20, 32, power); if (power > (h ? 0.77 : 0.7) && az < 5) kick = 1.45; }
+      if (passou && shot !== 'smash') tz += passou * (shot === 'lob' ? 0.65 : 0.95);      // passou da marca: a bola foge para o fundo
       tx = clamp(tx, -4.3, 4.3) + gauss() * sd;
       tz = d * Math.max(0.8, tz + gauss() * sd * 1.15);
       if (!T) T = Math.hypot(tx - from.x, tz - from.z) / v;
@@ -318,7 +322,7 @@
       const def = shot === 'lob' || az < 6 || g.attack[p.team];
       g.attack[p.team] = def;
       if (shot === 'lob' || shot === 'smash') g.attack[1 - p.team] = false;
-      g.rally = { last: p.team, lastPlayer: p.id, lastType: shot, bounces: 0, serve: false };
+      g.rally = { last: p.team, lastPlayer: p.id, lastType: shot, bounces: 0, serve: false, peso: h && shot !== 'lob' && shot !== 'drop' ? Math.max(0, power - 0.5) * 0.09 : 0, passou: passou > 0, deixa: passou > 0 && Math.random() < 0.5 + 0.45 * lvl.brain };
       emit('hit', { id: p.id, type: shot, power });
       if (shot === 'smash') replanAll(0.34); else replanAll();
     }
@@ -328,7 +332,7 @@
       const stretch = Math.max(0, Math.hypot(B.x - p.x, B.z - p.z) - 0.95);
       const pace = Math.hypot(B.vx, B.vz), hard = 0.5 + stretch * 1.5 + pace * 0.06 + (B.y < 0.45 ? 0.5 : 0) + g.shots * 0.06;
       const cansa = Math.max(0, g.shots - 12) * 0.009;      // troca longa: alguém acaba errando
-      const sd = k.sd * (1 + stretch) + (Math.random() < k.miss * hard + cansa ? 3.4 : 0);
+      const sd = k.sd * (1 + stretch) + (Math.random() < k.miss * hard + cansa + (g.rally.peso || 0) ? 3.4 : 0);      // peso: a bola forte da pessoa também arranca erro
       let type = 'drive', power = clamp(k.power + (Math.random() - 0.5) * 0.4, 0.1, 1.4), depth = Math.random();
       if (B.y > 1.75) { type = az < 5.5 && rnd < 0.4 + k.power * 0.5 ? 'smash' : 'drive'; }
       else if (oppNet && az > 4.5) { type = rnd < 0.5 ? 'lob' : 'drive'; if (type === 'drive') depth = Math.random() * 0.3; }
@@ -344,10 +348,9 @@
     function humanShot(p) {
       const a = p.arm, i = g.input;
       const reach = Math.hypot(B.x - p.x, B.z - p.z), stretch = Math.max(0, reach - 1);
-      const late = a.late ? 0.18 : 0;
-      const power = clamp(0.3 + (g.t - a.t0) * 1.1, 0.3, 1) * (a.late ? 0.8 : 1);
-      emit('timing', { late: !!a.late, good: !a.late && stretch < 0.1 });
-      strike(p, a.type, i.x ? i.x * 3.9 : clamp(-B.x * 0.4, -1.5, 1.5), i.z < -0.3 ? 1 : i.z > 0.3 ? 0 : 0.6, power, lvl.mao + stretch * 0.5 + late + Math.max(0, g.shots - 12) * 0.012);
+      const late = a.late ? 0.18 : 0, power = Math.min(a.c / CERTA[1], 1), passou = Math.max(0, a.c - CERTA[1]) / (1.12 - CERTA[1]);      // 0 a 1
+      emit('timing', { late: !!a.late, good: !a.late && stretch < 0.1, passou: passou > 0 });
+      strike(p, a.type, i.x ? i.x * 3.9 : clamp(-B.x * 0.4, -1.5, 1.5), i.z < -0.3 ? 1 : i.z > 0.3 ? 0 : 0.6, power, lvl.mao * (0.8 + 0.35 * power) + passou * 0.45 + stretch * 0.5 + late + Math.max(0, g.shots - 12) * 0.012, passou);
     }
 
     function doServe(p, aim, power, sd) {
@@ -369,14 +372,14 @@
       const p = P[0];
       if (!p.human) return;
       if (g.phase === 'serve' && g.server === 0) { if (g.toServe) return; g.charging = true; g.charge = 0; return; }
-      if (g.phase === 'rally' && g.rally.last !== 0) p.arm = { type, t0: g.t, held: true };
+      if (g.phase === 'rally' && g.rally.last !== 0) p.arm = { type, t0: g.t, held: true, c: 0 };
       else if (g.phase === 'rally') p.pre = { type, t: g.t };   // apertou cedo: guarda por um instante
     };
     g.release = () => {
       const p = P[0]; p.pre = null;
       if (g.charging && g.phase === 'serve') {
         g.charging = false;
-        const c = g.charge, over = Math.max(0, c - 0.88) * 5;
+        const c = g.charge, over = Math.max(0, c - CERTA[1]) * 5;
         // mira: seta para fora abre o saque, seta para o meio fecha no T
         g.toServe = { t: g.t + 0.13, aim: clamp(g.input.x * -g.serveSide, -1, 1), power: Math.min(c, 1), sd: (g.second ? 0.12 : 0.2) + over };   // o tempo de a raquete chegar na bola
       }
@@ -404,11 +407,12 @@
       if (g.phase === 'dead' || g.phase === 'over') return drive(p, 0, 0);
       const i = g.input, moving = Math.hypot(i.x, i.z) > 0.15;
       if (p.human) {
-        if (p.arm && !p.arm.held && g.t > p.arm.until) p.arm = null;
+        // soltou antes: o golpe fica armado até a bola chegar, a não ser que ela vá para fora
+        if (p.arm && !p.arm.held && g.t > p.arm.until && !(p.plan && g.t < p.plan.t + 0.25 && dentro())) p.arm = null;
         const auto = cfg.assist && (p.arm || !moving) && g.t > p.manual;
         if (moving && !(cfg.assist && p.arm)) {
           p.manual = g.t + 0.18;
-          const k = p.speed * (p.arm ? 0.65 : 1) / Math.max(1, Math.hypot(i.x, i.z));
+          const k = p.speed * (p.arm && p.arm.held ? 0.65 : 1) / Math.max(1, Math.hypot(i.x, i.z));
           return drive(p, i.x * k, i.z * k);
         }
         if (!auto && !(cfg.assist && p.arm)) return drive(p, 0, 0);
@@ -461,8 +465,9 @@
       if (g.phase === 'rally') {
         const h = P[0];
         if (h.human && g.rally.last !== 0) {
-          if (h.pre && !h.arm && g.t - h.pre.t < 1.2) { h.arm = { type: h.pre.type, t0: g.t, held: true }; }
+          if (h.pre && !h.arm && g.t - h.pre.t < 1.2) { h.arm = { type: h.pre.type, t0: g.t, held: true, c: 0 }; }
           h.pre = null;
+          if (h.arm && h.arm.held) h.arm.c = Math.min(1.12, h.arm.c + DT * 1.3);      // segurar carrega; soltar trava a força
           if (g.t > g.replan && h.plan) {
             // refaz o plano conforme a pessoa anda e troca de golpe
             g.replan = g.t + 0.1; predict();
@@ -484,6 +489,6 @@
     return g;
   }
 
-  root.Padel = { CATS, catIndex, createGame, newMatch, addPoint, server, pointLabels, solve, stepBall, sideGlass, DT, W, L, SL, netH };
+  root.Padel = { CATS, CERTA, catIndex, createGame, newMatch, addPoint, server, pointLabels, solve, stepBall, sideGlass, DT, W, L, SL, netH };
   if (typeof module !== 'undefined') module.exports = root.Padel;
 })(typeof window !== 'undefined' ? window : globalThis);
