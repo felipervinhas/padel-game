@@ -122,7 +122,7 @@ function criaOnline(o) {
     };
     g.release = () => {
       if (inp.solto) return; const s = (agora() - aperto) / 1000;
-      inp.solto = true; inp.c = r(Math.min(1.12, g.charging ? s * 0.95 : s * 1.3), 1000); g.charging = false; if (arm) arm.held = false; manda(true);
+      inp.solto = true; inp.c = r(Math.min(1.12, g.charging ? s * 0.95 : s * (Motor.CARGA || 1.3)), 1000); g.charging = false; if (arm) arm.held = false; manda(true);
     };
     g.cancela = () => { inp.k++; inp.solto = true; g.charging = false; arm = null; manda(true); };
     g.pausa = v => { inp.pausa = v; manda(true); };
@@ -166,7 +166,7 @@ function criaOnline(o) {
         meu.x = me.x; meu.z = me.z; meu.vx = me.vx; meu.vz = me.vz;
       } else me = null;
       if (g.phase !== 'rally' && fase === 'rally') arm = null;
-      if (arm && arm.held) arm.c = Math.min(1.12, (agora() - aperto) / 1000 * 1.3);
+      if (arm && arm.held) arm.c = Math.min(1.12, (agora() - aperto) / 1000 * (Motor.CARGA || 1.3));
       meu.arm = arm && g.rally && g.rally.last !== 0 ? arm : null;
       const novos = fim.e.filter(e => e[0] > (evU === null ? 0 : evU) && e[1] <= rt + 0.02);
       if (evU === null) { evU = 0; for (const e of fim.e) if (e[1] < rt - 0.5) evU = Math.max(evU, e[0]); }
@@ -183,7 +183,7 @@ function criaOnline(o) {
   // ---------- Tela "Jogar online" ----------
   // t: { $, show, setMode, modo(), form(), audio, comeca(cfg), remoto() }. Devolve a função que o relógio do jogo chama a cada quadro
   const POR = { 'nao-existe': 'Não achei essa sala. Confira o número.', cheia: 'Essa sala já tem dois jogadores.', calma: 'Muitas tentativas. Espere um minuto.', rede: 'Não consegui conectar. Confira a internet e tente de novo.', lotado: 'O servidor está cheio agora. Tente daqui a pouco.', versao: 'Os dois aparelhos precisam da versão mais nova do jogo.' };
-  const JOGO = { padel: 'PadelSet', tenis: 'TênisSet', beach: 'BeachSet' };
+  const JOGO = { padel: 'PadelSet', tenis: 'TênisSet', beach: 'BeachSet', ping: 'PingSet' };
   function telas(t) {
     const { $, show } = t, diz = x => { $('sinfo').textContent = x; }; let quando = 0, ocupado = false;
     const convite = c => { let b = location; try { if (parent !== window) b = parent.location; } catch (e) { /* menu em outro endereço */ } return `${b.origin}${b.pathname}#${o.jogo}-${c}`; };

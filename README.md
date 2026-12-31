@@ -1,11 +1,11 @@
 # CenterGame
 
-Três jogos em 3D no navegador, com um menu para escolher: PadelSet (padel), TênisSet (tênis) e BeachSet (beach tennis). Dá para instalar no celular pelo link e jogar sem internet.
+Quatro jogos em 3D no navegador, com um menu para escolher: PadelSet (padel), TênisSet (tênis), BeachSet (beach tennis) e PingSet (ping pong). Dá para instalar no celular pelo link e jogar sem internet.
 
 Desenvolvido por Felipe R. Vinhas.
 
 - `center/`: o menu de escolha de jogos, as fotos, os ícones e a imagem do link
-- `tenis/` e `beach/`: os outros dois jogos, com a mesma divisão de arquivos do padel
+- `tenis/`, `beach/` e `ping/`: os outros três jogos, com a mesma divisão de arquivos do padel
 - Os arquivos da raiz são o PadelSet:
 
 - `index.html`: página, menus e placar
@@ -15,7 +15,7 @@ Desenvolvido por Felipe R. Vinhas.
 - `falas.js`: a conversa entre você e o Nico, com dicas tiradas da previsão da bola
 - `vozes.js` e `vozes/`: as falas gravadas no ElevenLabs, geradas por `conversor/vozes.mjs` (pago: `--custo` mostra a conta, `--gravar` grava só o que falta)
 - `jogo.js`: comandos, som e telas
-- `online.js`: partida entre dois aparelhos, igual nos três jogos; `servidor.js` guarda o endereço do servidor de salas
+- `online.js`: partida entre dois aparelhos, igual nos quatro jogos; `servidor.js` guarda o endereço do servidor de salas
 - `servidor/`: o servidor de salas e como instalar (`servidor/LEIA-ME.md`). O botão "Jogar online" só aparece com a variável `SALA_URL` no Amplify
 - `app.js`: botão de instalar, uso sem internet e aviso de versão nova
 - `publicar.mjs`: monta em `dist/` a versão que vai para a internet, com a ficha do app e o `sw.js`

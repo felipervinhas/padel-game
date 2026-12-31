@@ -5,7 +5,7 @@
 import http from 'node:http'; import crypto from 'node:crypto'; import { WebSocketServer } from 'ws';
 const { PORTA = process.env.PORT || 8080, ORIGENS = '', PROXY = '' } = process.env;
 const origens = ORIGENS.split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
-const JOGOS = ['padel', 'tenis', 'beach'], ESPERA = +process.env.ESPERA_MS || 180000;      // tempo guardado para quem caiu voltar
+const JOGOS = ['padel', 'tenis', 'beach', 'ping'], ESPERA = +process.env.ESPERA_MS || 180000;      // tempo guardado para quem caiu voltar
 const MAX_SALAS = 2000, MAX_POR_IP = 12, MSG_POR_S = 90, TENTATIVAS = 30, MAX_BYTES = 8192, MAX_ESTADO = 12000;
 const salas = new Map(), ips = new Map(), erros = new Map();
 const manda = (ws, o) => { if (ws && ws.readyState === 1) ws.send(typeof o === 'string' ? o : JSON.stringify(o)); };

@@ -147,3 +147,14 @@ for (const { id } of P.CATS) if (!so || so === id) for (const quem of ['computad
 }
 // a Primeira tem de ser bem mais difícil que a Sexta (o craque não entra: quase não erra, e em poucas partidas a sorte pesa)
 if (!so) for (const q of ['bom', 'amador']) assert(tabela[q][5] < tabela[q][0] - 0.15, q + ': categorias sem diferença');
+
+// ---------- Ping pong: placar e partidas inteiras ----------
+{
+  const P = require('./ping/sim.js'), ok = (c, t) => { if (!c) { console.error('ping: FALHOU ' + t); process.exit(1); } };
+  const m = P.newMatch({ length: 'set' }), sq = []; for (let i = 0; i < 20; i++) { sq.push(P.server(m)); P.addPoint(m, i % 2); }
+  ok(sq.join('') === '00110011001100110011', 'o saque troca a cada 2 pontos'); ok(P.server(m) === 0, '10 a 10: saca quem abriu'); P.addPoint(m, 0); ok(P.server(m) === 1 && !m.sets[0], '11 a 10 não fecha e o saque troca'); ok(P.addPoint(m, 0) === 'set' && P.server(m) === 1, '12 a 10 fecha e o outro abre o set seguinte');
+  for (const c of P.CATS) { let sem = 0; const g = P.createGame({ level: c.id, length: 'rapida', demo: true }, (e, d) => { if (e === 'point' && !d.why) sem++; }); for (let i = 0; i < 120 * 1800 && g.phase !== 'over'; i++) g.step(); ok(g.phase === 'over' && !sem, 'partida até o fim na ' + c.nome); }
+  // sem comando, a pessoa não anda nem bate
+  { let bateu = 0; const g = P.createGame({ level: 'quarta', length: 'rapida' }, (e, d) => { if (e === 'hit' && d.id === 0) bateu++; }); g.m.turn = 1; for (let i = 0; i < 120 * 20; i++) { const x = g.players[0].x, r = g.phase === 'rally'; g.step(); if (r && g.phase === 'rally') ok(Math.abs(g.players[0].x - x) < 0.002, 'ninguém anda pela pessoa'); } ok(!bateu, 'ninguém bate pela pessoa'); }
+  console.log('ping pong ok');
+}
