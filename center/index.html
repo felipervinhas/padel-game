@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>CenterGame</title>
+<meta name="claude:search" content="CenterGame: menu inicial para escolher e jogar jogos de raquete em 3D. Mostra um cartão com foto para cada jogo: PadelSet, padel em duplas com paredes de vidro; TênisSet, tênis de simples em saibro, quadra rápida ou grama. BeachSet, beach tennis em duplas na areia, com vento. Central de jogos, game center, launcher.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#e2f41f">
+<!--app-->
+<style>
+@font-face{font-family:"Saira Condensed";font-weight:500;font-display:swap;src:url(lib/saira-500.woff2) format("woff2")}
+@font-face{font-family:"Saira Condensed";font-weight:700;font-display:swap;src:url(lib/saira-700.woff2) format("woff2")}
+@font-face{font-family:"Saira Condensed";font-weight:800;font-display:swap;src:url(lib/saira-800.woff2) format("woff2")}
+:root{--ink:#101b16;--ball:#e2f41f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--ball);color:var(--ink);color-scheme:light;font:500 19px/1.3 "Saira Condensed","Arial Narrow",Arial,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:pan-y}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;padding:0;text-align:left;cursor:pointer;touch-action:pan-y}
+#casa{min-height:100%;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 22px;padding:clamp(14px,3vh,30px) clamp(18px,4vw,56px)}
+h1{margin:0;font-size:clamp(46px,8vw,84px);line-height:.95;font-weight:800;font-style:italic;letter-spacing:-.01em}
+header p{margin:0;font-size:21px}
+main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));min-height:380px}
+.jogo{position:relative;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;color:#fff;background:var(--cor)}
+.jogo img,.jogo svg.cena{display:block;flex:1 1 0;width:100%;height:0;min-height:90px;object-fit:cover;object-position:var(--foco,50% 50%);transition:transform .5s}
+.jogo:hover img,.jogo:focus-visible img{transform:scale(1.04)}
+.jogo:focus-visible{outline:5px solid var(--ink);outline-offset:-5px;z-index:1}
+.texto{position:relative;padding:18px clamp(18px,2.4vw,34px) 24px;background:var(--cor)}
+.texto b{display:block;font-size:clamp(34px,4vw,54px);line-height:1;font-weight:800;font-style:italic}
+.texto span{display:block;margin-top:6px}
+.texto em{font-style:normal;font-weight:700}
+.jogar{display:inline-block!important;margin-top:14px!important;padding:9px 26px 10px;background:var(--ball);color:var(--ink);font-size:23px;font-weight:800;border-radius:6px}
+footer{padding:8px clamp(18px,4vw,56px) 10px;font-size:17px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+footer span{flex:1 1 200px}
+footer button{min-height:44px;padding:0 20px;border-radius:6px;background:var(--ink);color:#fff;font-weight:700}
+#instalar{position:fixed;inset:0;z-index:2;display:grid;place-items:center;padding:16px;background:#101b16b3}
+#instalar>div{width:min(430px,100%);padding:22px 24px 26px;background:#fff;border-radius:10px}
+#instalar h2{margin:0;font-size:36px;line-height:1.05;font-weight:800;font-style:italic}#instalar p{margin:8px 0}
+#instalar ol{margin:0;padding-left:22px}#instalar li{padding:4px 0}#instalar svg{width:20px;height:22px;vertical-align:-4px;margin:0 2px;background:var(--ink);border-radius:3px}
+#instalar button{border-radius:6px}
+#palco{position:fixed;inset:0;background:#0b1a16}
+#palco iframe{width:100%;height:100%;border:0;display:block}
+@media(max-width:820px){
+  main{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,minmax(200px,1fr));min-height:0}
+  header{padding-block:12px}
+  .texto{padding:10px 18px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;align-items:center}
+  .texto .jogar{grid-column:2;grid-row:1/4;margin:0!important}
+}
+@media(max-height:480px) and (min-width:560px){
+  header{padding-block:8px}h1{font-size:40px}
+  main{grid-template-columns:repeat(3,minmax(0,1fr));min-height:0;grid-template-rows:minmax(250px,1fr)}
+  .texto{display:block;padding:10px 16px 12px}.texto .jogar{margin-top:8px!important}
+}
+@media(prefers-reduced-motion:reduce){.jogo img{transition:none}}
+</style>
+</head>
+<body>
+<div id="casa">
+  <header><h1>CenterGame</h1><p>Escolha o jogo e entre em quadra</p></header>
+  <main>
+    <button class="jogo" id="b-padel" type="button" data-jogo="padel" style="--cor:#0f3fae;--foco:66% 72%">
+      <img src="fotos/padel.jpg" alt="Quadra azul de padel com quatro jogadores e paredes de vidro">
+      <div class="texto"><b>PadelSet</b><span>Padel em duplas, usando o vidro</span><span><em id="r-padel"></em></span><span class="jogar">Jogar</span></div>
+    </button>
+    <button class="jogo" id="b-tenis" type="button" data-jogo="tenis" style="--cor:#a8431d;--foco:42% 62%">
+      <img src="fotos/tenis.jpg" alt="Quadra de saibro com um jogador batendo na bola">
+      <div class="texto"><b>TênisSet</b><span>Simples no saibro, na rápida ou na grama</span><span><em id="r-tenis"></em></span><span class="jogar">Jogar</span></div>
+    </button>
+    <button class="jogo" id="b-beach" type="button" data-jogo="beach" style="--cor:#0c6f86;--foco:56% 62%">
+      <img src="fotos/beach.jpg" alt="Quadra de areia na praia, com rede alta, guarda-sóis e quatro jogadores">
+      <div class="texto"><b>BeachSet</b><span>Beach tennis em duplas, com vento</span><span><em id="r-beach"></em></span><span class="jogar">Jogar</span></div>
+    </button>
+  </main>
+  <footer><span>Desenvolvido por Felipe R. Vinhas</span><button id="nova" type="button" hidden>Atualizar para a versão nova</button><button id="inst" type="button" hidden>Instalar no celular</button></footer>
+</div>
+<div id="instalar" hidden><div role="dialog" aria-labelledby="tit"><h2 id="tit">Instalar o CenterGame</h2>
+  <p>Ele vira um ícone no seu celular, abre em tela cheia e funciona sem internet.</p><ol id="passos"></ol><button class="jogar" id="fecha" type="button">Entendi</button></div></div>
+<div id="palco" hidden></div>
+<script>
+{
+  const $ = id => document.getElementById(id), JOGOS = { padel: ['PadelSet', 'padel-opcoes-ranking'], tenis: ['TênisSet', 'tenis-opcoes-ranking'], beach: ['BeachSet', 'beach-opcoes-ranking'] };
+  const CATS = ['sexta', 'quinta', 'quarta', 'terceira', 'segunda', 'primeira'], NOMES = ['Sexta', 'Quinta', 'Quarta', 'Terceira', 'Segunda', 'Primeira'];
+  let atual = '';
+
+  // Cada jogo guarda neste aparelho as categorias vencidas; aqui aparece a mais alta
+  function rankings() {
+    for (const j in JOGOS) {
+      let v = {}; try { v = JSON.parse(localStorage.getItem(JOGOS[j][1])) || {}; } catch (e) { /* sem armazenamento */ }
+      let i = CATS.length - 1; while (i >= 0 && !v[CATS[i]]) i--;
+      $('r-' + j).textContent = i < 0 ? '' : `Seu ranking: ${NOMES[i]}`;
+    }
+  }
+  function mostra(j) {
+    if (!JOGOS[j]) j = ''; if (j === atual) return;
+    const antes = atual; atual = j; $('palco').replaceChildren(); $('palco').hidden = !j; $('casa').hidden = !!j; document.body.style.background = j ? '#0b1a16' : ''; document.title = j ? JOGOS[j][0] + ' - CenterGame' : 'CenterGame';
+    if (!j) { rankings(); if (antes) $('b-' + antes).focus({ preventScroll: true }); return; }
+    const f = document.createElement('iframe'); f.title = JOGOS[j][0]; f.allow = 'autoplay; fullscreen'; f.src = j + '/index.html';
+    f.onload = () => { try { f.contentWindow.focus(); } catch (e) { /* o primeiro toque já dá o foco */ } };      // o teclado precisa estar no jogo
+    $('palco').append(f);
+  }
+  const daHash = () => mostra(location.hash.slice(1));
+  document.querySelectorAll('button.jogo').forEach(b => { b.onclick = () => { location.hash = b.dataset.jogo; daHash(); }; });
+  addEventListener('hashchange', daHash);
+  addEventListener('message', e => {
+    const f = $('palco').firstElementChild; if (!f || e.source !== f.contentWindow || !e.data || e.data.centergame !== 'menu') return;
+    location.hash = 'inicio'; daHash();
+  });
+  window.telaInstalar = () => { $('instalar').hidden = false; $('fecha').focus(); }; $('fecha').onclick = () => { $('instalar').hidden = true; };
+  rankings(); daHash();
+}
+</script>
+<script src="app.js"></script>
+</body>
+</html>

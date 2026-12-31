@@ -55,26 +55,25 @@ function play(cfg, erra) {
   assert(over, 'partida não terminou: ' + g.phase);
   return { why, types, shots, pts, win: g.m.winner, min: n / 7200, mine, won: g.m.stats.points[0] };
 }
-// A dupla conversa: quando o Nico diz que a bola vai fora e ninguém bate, ela tem de ir fora
+// A dupla conversa, mas ninguém avisa que a bola vai fora nem fala pela pessoa durante o ponto: quem decide é ela
 {
-  const F = require('./falas.js'), V = require('./vozes.js'), semVoz = new Set(); let certas = 0, falas = 0;
+  const F = require('./falas.js'), V = require('./vozes.js'), semVoz = new Set(); let falas = 0;
   for (let i = 0; i < 6; i++) {
-    let g, over = false, deixa = false;
-    const f = F.cria((quem, t) => { falas++; if (!V[quem][t]) semVoz.add(t); assert(quem === 0 || quem === 1); if (/vai fora|Fora!/.test(t)) deixa = true; });
+    let g, over = false;
+    const f = F.cria((quem, t) => { falas++; if (!V[quem][t]) semVoz.add(t); assert(quem === 0 || quem === 1); assert(!/vai fora|Fora!/.test(t), 'aviso de bola fora: ' + t); assert(quem || !g || g.phase !== 'rally', 'a pessoa falou sozinha: ' + t); });
     g = P.createGame({ level: P.CATS[i].id, length: 'rapida', assist: true, side: 'direita' }, (e, d) => {
       if (!g) return; f.evento(g, e, d);
-      if (e === 'point') { if (deixa) { assert.equal(d.winner, 0, 'o Nico errou a dica: ' + d.why); certas++; } deixa = false; }
       if (e === 'over') over = true;
     });
     for (let n = 0; !over && n < 120 * 60 * 60; n++) {
       const p = g.players[0];
       if (g.phase === 'serve' && g.server === 0) { if (!g.charging) g.press('drive'); else if (g.charge > 0.7) g.release(); }
-      if (!deixa && g.phase === 'rally' && p.plan && !p.arm && g.rally.last !== 0 && p.plan.t - g.t < 0.4) g.press('drive');
+      if (g.phase === 'rally' && p.plan && !p.arm && g.rally.last !== 0 && p.plan.t - g.t < 0.4) g.press('drive');
       g.step(); f.passo(g);
     }
   }
   assert.equal(semVoz.size, 0, 'falas sem gravação (rode conversor/vozes.mjs): ' + [...semVoz].join(' '));
-  assert(falas > 30 && certas > 0); console.log('conversa ok:', falas, 'falas,', certas, 'dicas de bola fora, todas certas');
+  assert(falas > 30); console.log('conversa ok:', falas, 'falas, nenhum aviso de bola fora');
 }
 
 // Força do golpe: tocar manda fraca, soltar na marca manda forte, e segurar demais erra mais

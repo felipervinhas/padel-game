@@ -1,17 +1,37 @@
 // Monta em "dist" a versão que vai para a internet:  node publicar.mjs
-// Junta os arquivos do jogo, a ficha do app (manifest.json) e o guarda-tudo (sw.js), que faz o jogo rodar sem internet.
+// Na raiz fica o CenterGame (a escolha de jogos), com a ficha do app (manifest.json) e o guarda-tudo (sw.js), que faz tudo rodar sem internet.
+// Cada jogo vai para a sua pasta: padel/ (que vem da raiz do projeto), tenis/ e beach/. Os três usam a mesma lib/ e os mesmos modelos/.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
 const RAIZ = path.dirname(fileURLToPath(import.meta.url)), DIST = path.join(RAIZ, 'dist');
-const JOGO = ['index.html', 'marca.js', 'sim.js', 'jogadores.js', 'cena.js', 'falas.js', 'vozes.js', 'jogo.js', 'app.js'], PASTAS = ['modelos', 'lib', 'icones', 'vozes'];
+const PADEL = ['index.html', 'marca.js', 'sim.js', 'jogadores.js', 'cena.js', 'falas.js', 'vozes.js', 'online.js', 'jogo.js'], PASTAS = ['modelos', 'lib'];
 const { AWS_APP_ID: app, AWS_BRANCH: ramo, SITE_URL: site } = process.env;      // o Amplify informa os dois primeiros
 const endereco = (site || (app && ramo ? `https://${ramo.replace(/\//g, '-')}.${app}.amplifyapp.com` : '')).replace(/\/$/, '');
-const NOME = fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8').match(/<title>(.*?)<\/title>/)[1];     // o nome do jogo vem do título da página
-const resumo = 'Padel em 3D, em duplas, contra o computador. Jogue no navegador ou instale no celular.';
+const le = f => fs.readFileSync(path.join(RAIZ, f), 'utf8'), grava = (f, t) => fs.writeFileSync(path.join(DIST, f), t);
+const troca = (t, a, b, onde) => { if (!t.includes(a)) throw new Error(`${onde} perdeu "${a}"`); return t.replaceAll(a, b); };
+const NOME = le('center/index.html').match(/<title>(.*?)<\/title>/)[1];
+const resumo = 'Padel, tênis e beach tennis em 3D. Jogue no navegador ou instale no celular.';
 
-fs.rmSync(DIST, { recursive: true, force: true }); fs.mkdirSync(DIST);
-for (const f of JOGO) fs.copyFileSync(path.join(RAIZ, f), path.join(DIST, f));
+fs.rmSync(DIST, { recursive: true, force: true });
+for (const p of ['padel', 'tenis', 'beach']) fs.mkdirSync(path.join(DIST, p), { recursive: true });
 for (const p of PASTAS) fs.cpSync(path.join(RAIZ, p), path.join(DIST, p), { recursive: true });
-fs.copyFileSync(path.join(RAIZ, 'marca/compartilhar.png'), path.join(DIST, 'compartilhar.png'));
+fs.cpSync(path.join(RAIZ, 'vozes'), path.join(DIST, 'padel/vozes'), { recursive: true });      // o beach tennis também usa estas falas
+for (const p of ['fotos', 'icones']) fs.cpSync(path.join(RAIZ, 'center', p), path.join(DIST, p), { recursive: true });
+fs.copyFileSync(path.join(RAIZ, 'center/compartilhar.png'), path.join(DIST, 'compartilhar.png'));
+grava('index.html', le('center/index.html')); grava('app.js', le('app.js'));
+
+// O botão que volta para a escolha de jogos entra no menu de cada um
+const VOLTA = `<script>{
+  const b = document.createElement('button'); b.id = 'outros'; b.type = 'button'; b.className = 'go alt'; b.textContent = 'Outros jogos';
+  document.querySelector('#menu .par').prepend(b); b.onclick = () => parent.postMessage({ centergame: 'menu' }, '*');
+}</script>
+</body>`;
+for (const f of PADEL) {
+  let t = le(f);
+  if (f === 'index.html') { t = troca(troca(t, 'url(lib/', 'url(../lib/', f), 'src="lib/', 'src="../lib/', f); t = troca(t, '<script src="app.js"></script>\n', '', f); t = troca(t, '</body>', VOLTA, f); }
+  if (f === 'cena.js') t = troca(t, "'modelos/'", "'../modelos/'", f);
+  grava('padel/' + f, t);
+}
+for (const j of ['tenis', 'beach']) for (const f of fs.readdirSync(path.join(RAIZ, j))) if (/\.(js|html)$/.test(f)) grava(`${j}/${f}`, f === 'index.html' ? troca(le(`${j}/${f}`), '</body>', VOLTA, j) : le(`${j}/${f}`));
 
 const cabeca = `<link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icones/192.png">
@@ -36,7 +56,7 @@ fs.writeFileSync(pagina, html.replace('<!--app-->', () => cabeca));
 
 fs.writeFileSync(path.join(DIST, 'manifest.json'), JSON.stringify({
   id: './', name: NOME, short_name: NOME, description: resumo, lang: 'pt-BR', start_url: './', scope: './',
-  display: 'fullscreen', orientation: 'any', background_color: '#1d55c8', theme_color: '#0b2f9e', categories: ['games', 'sports'],
+  display: 'fullscreen', orientation: 'any', background_color: '#e2f41f', theme_color: '#e2f41f', categories: ['games', 'sports'],
   icons: [
     { src: 'icones/192.png', sizes: '192x192', type: 'image/png' },
     { src: 'icones/512.png', sizes: '512x512', type: 'image/png' },

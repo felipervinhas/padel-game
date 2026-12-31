@@ -102,19 +102,22 @@
     $('msg').children[0].textContent = big; $('msg').children[1].textContent = small || '';
     $('msg').classList.add('on'); clearTimeout(mt); mt = setTimeout(() => $('msg').classList.remove('on'), ms || 1500);
   }
+  const NOMES = () => (!cfg.online ? ['Você e Nico', 'Lia e Téo'] : cfg.online === 'dupla' ? ['Sua dupla', 'Lia e Téo'] : ['Você', 'Rival']);
   function board() {
     const m = game.m, lab = Padel.pointLabels(m), sv = m.winner < 0 ? Padel.server(m) >> 1 : -1;
-    $('sb').innerHTML = [0, 1].map(t => `<tr class="${sv === t ? 'sv' : ''}"><td class="n">${t ? 'Lia e Téo' : 'Você e Nico'}</td>${m.history.map(h => `<td>${h[t]}</td>`).join('')}${m.winner < 0 ? `<td class="g">${m.games[t]}</td><td class="p">${lab[t]}</td>` : ''}</tr>`).join('');
+    $('sb').innerHTML = [0, 1].map(t => `<tr class="${sv === t ? 'sv' : ''}"><td class="n">${NOMES()[t]}</td>${m.history.map(h => `<td>${h[t]}</td>`).join('')}${m.winner < 0 ? `<td class="g">${m.games[t]}</td><td class="p">${lab[t]}</td>` : ''}</tr>`).join('');
   }
   let lastHint = null, feita = null;      // feita = nome da jogada que a pessoa acabou de fazer
   const touch = () => document.body.classList.contains('touch');
   function hint() {
     let h = '';
+    const falta = mode === 'play' && cfg.online ? espera() : '';
     if (mode === 'play' && game.phase === 'serve' && game.server === 0)
       h = game.charging ? 'Solte dentro da marca amarela' : touch() ? 'Segure Bater para sacar' : 'Segure Espaço para sacar';
-    else if (mode === 'play' && game.m.stats.points[0] + game.m.stats.points[1] < 4 && game.phase === 'rally' && game.rally.last !== 0 && game.players[0].plan)
+    else if (mode === 'play' && game.m.stats.points[0] + game.m.stats.points[1] < 4 && game.phase === 'rally' && game.rally.last !== 0 && game.players[0].plan && game.players[0].plan.sua !== false)
       h = game.players[0].arm ? (game.players[0].arm.held ? 'Solte na marca amarela' : '') : game.players[0].plan.y > 1.8 ? (touch() ? 'Bola alta: Smash!' : 'Bola alta: tecla L!') : touch() ? 'É sua: segure Bater!' : 'É sua: segure Espaço!';
     if (mode === 'play' && feita && performance.now() < feita.ate) h = feita.nome;
+    if (falta) h = falta;
     if (h !== lastHint) { lastHint = h; $('hint').textContent = h; show('hint', !!h); }
     show('bar', mode === 'play' && game.charging);
     if (game.charging) $('bar').firstElementChild.style.width = Math.min(100, game.charge / 1.12 * 100) + '%';
@@ -134,8 +137,10 @@
     f.className = forca.c > Padel.CERTA[1] ? 'passou' : forca.c >= Padel.CERTA[0] ? 'certa' : ''; f.firstElementChild.style.height = Math.min(100, forca.c / 1.12 * 100) + '%';
   }
 
+  const JOGADAS = { vibora: 'Víbora!', bajada: 'Bajada!', chiquita: 'Chiquita!' };
   function onEvent(e, d) {
     if (!scene || !game) return;
+    if (cfg.online && !game.remoto) Online.grava(game, e, d);
     if (e === 'ball') {
       const b = game.ball;
       if (d.type === 'floor') { if (Math.abs(b.vy) > 1) { sfx.floor(); scene.puff(b.x, 0.03, b.z); } }
@@ -146,6 +151,7 @@
     if (mode !== 'play') return;
     if (e === 'hit' && !d.id && d.jogada) feita = { nome: d.jogada === 'curto' ? 'Lob curto!' : d.livre ? 'Paralela no corredor aberto!' : 'Paralela!', ate: performance.now() + 1000 };
     falas.evento(game, e, d);
+    if (e === 'hit' && d.id === 0 && (d.fora || JOGADAS[d.type])) say(d.fora ? 'Buscou lá fora!' : JOGADAS[d.type], '', 800, true);
     if (e === 'fault') say(d.why, d.why.startsWith('Let') ? '' : 'Segundo saque');
     if (e === 'point') {
       const us = d.winner === 0, m = game.m;
@@ -173,38 +179,76 @@
   // ---------- Telas ----------
   function readForm() {
     const v = n => document.querySelector(`input[name=${n}]:checked`).value;
-    return { level: v('level'), length: v('length'), side: v('side'), assist: $('assist').checked, golden: $('golden').checked };
+    return { level: v('level'), length: v('length'), side: v('side'), ajuda: $('assist').checked, golden: $('golden').checked };
   }
   function setMode(m) {
     mode = m;
-    for (const s of ['menu', 'help', 'instalar', 'paused', 'end']) show(s, m === s);
+    for (const s of ['menu', 'help', 'instalar', 'sala', 'paused', 'end']) show(s, m === s);
     const inGame = m === 'play' || m === 'paused' || m === 'end' || (m === 'help' && helpFrom === 'paused');
     show('score', inGame); show('top', m === 'play'); show('touch', m === 'play');
+    if (cfg.online && game && game.players) { if (game.remoto) game.pausa(m === 'paused' || m === 'help'); else Online.envia(game, m !== 'play' && m !== 'end', true); }
     if (m !== 'play') { show('hint', false); show('bar', false); show('forca', false); forca = null; lastHint = null; $('msg').classList.remove('on'); clearInput(); cala(); }
     show('falas', m === 'play');
-    const f = { menu: 'play', help: 'back', instalar: 'back2', paused: 'resume', end: $('next').hidden ? 'again' : 'next' }[m];
+    const f = { menu: 'play', help: 'back', instalar: 'back2', sala: 'back3', paused: 'resume', end: $('next').hidden ? ($('again').hidden ? 'tomenu' : 'again') : 'next' }[m];
     if (f) $(f).focus({ preventScroll: true }); else document.activeElement && document.activeElement.blur();
   }
-  function demo() { ranking(); game = Padel.createGame({ level: 'terceira', length: 'completa', demo: true }, onEvent); setMode('menu'); }
-  function start(c, saved) { cfg = Object.assign({}, c, { level: CATS[Padel.catIndex(c.level)].id }); c = cfg; $('pcat').textContent = `${CATS[Padel.catIndex(c.level)].nome} categoria. A partida está parada.`; game = null; falas = Falas.cria(diz); [...$('falas').children].forEach(b => { b.hidden = true; });
+  function demo() { cfg = {}; Online.limpa(); ranking(); game = Padel.createGame({ level: 'terceira', length: 'completa', demo: true }, onEvent); setMode('menu'); }
+  function start(c, saved) { cfg = Object.assign({}, c, { level: CATS[Padel.catIndex(c.level)].id, assist: c.ajuda === true }); c = cfg;      // "ajuda" é a escolha nova; a antiga vinha ligada de fábrica e não vale mais
+    $('pcat').textContent = `${CATS[Padel.catIndex(c.level)].nome} categoria. A partida está parada.`; game = null; falas = c.online ? MUDO : Falas.cria(diz); if (c.online) { cfg.assist2 = Online.ajudaDoPar(); Online.novaPartida(c); } [...$('falas').children].forEach(b => { b.hidden = true; });
     game = Padel.createGame(c, onEvent, saved); board(); setMode('play'); falas.evento(game, 'newpoint', { server: game.server, second: false }); }
+  // ---------- Online ----------
+  const MUDO = { evento() {}, passo() {} };      // com duas pessoas, ninguém fala pelo parceiro
+  const espera = () => (game && game.remoto ? game.espera() : Online.parado());
+  function comecaRemoto() {      // o anfitrião começou: este aparelho entra na partida dele
+    const i = Online.info(); game = null; falas = MUDO; cfg = { level: CATS[Padel.catIndex(i.nivel)].id, online: Online.modo(), convidado: true };
+    $('pcat').textContent = 'A partida está parada para vocês dois.'; [...$('falas').children].forEach(b => { b.hidden = true; });
+    game = Online.remoto(onEvent, $('assist').checked); board(); setMode('play');
+  }
+  let sT = 0, sLista = null;
+  function telaSala() {
+    setMode('sala'); show('escolhe', true); $('criar').disabled = true; $('sinfo').textContent = 'Conectando…'; sLista = null;
+    Online.conecta().then(ok => { if (mode !== 'sala') return; $('criar').disabled = !ok; $('sinfo').textContent = ok ? 'Abra o jogo nos dois aparelhos. Um cria a sala e o outro entra.' : 'Não consegui conectar. O online funciona no link do Claude, com a sua conta aberta.'; });
+  }
+  function cuidaSala(t) {
+    if (t - sT < 250) return; sT = t;
+    if (Online.papel() === 'anfitriao' && Online.procura() && mode === 'sala') {
+      const m = Online.modo(), c = Object.assign(readForm(), { online: m }); audio(); return start(c);
+    }
+    if (Online.chamou() && (mode === 'sala' || mode === 'end' || mode === 'play' || mode === 'paused')) return comecaRemoto();
+    if (mode !== 'sala' || Online.papel()) return;
+    const l = Online.salas(), chave = JSON.stringify(l); if (chave === sLista) return; sLista = chave;
+    $('salas').replaceChildren(...l.map(s => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'go'; b.textContent = `Entrar na sala ${s.c} (${s.m === 'dupla' ? 'mesma dupla' : 'um contra o outro'})`;
+      b.onclick = () => { audio(); Online.entra(s, $('assist').checked); show('escolhe', false); $('sinfo').textContent = 'Entrando na sala ' + s.c + '…'; }; return b;
+    }));
+  }
+  const ONLINE = false;      // online desligado por enquanto: troque para true para o botão voltar ao menu
+  if (ONLINE) for (const ms of [0, 1000, 4000]) setTimeout(() => show('online', Online.temSala()), ms); $('online').onclick = telaSala;
+  $('criar').onclick = () => { audio(); const c = Online.cria(document.querySelector('input[name=modo]:checked').value, readForm()); show('escolhe', false); $('sinfo').textContent = `Sala ${c} criada. No outro aparelho, abra o PadelSet, toque em "Jogar online" e entre na sala ${c}. A partida começa sozinha.`; };
+  $('back3').onclick = () => { Online.limpa(); setMode('menu'); };
+
   function finish() {
     const m = game.m, s = m.stats, w = m.winner === 0;
     $('et').textContent = w ? 'Vocês venceram!' : 'Vitória dos rivais';
-    const c = Padel.catIndex(cfg.level), antes = melhor(), sobe = w && c + 1 < CATS.length;
-    if (w) { vit[cfg.level] = (vit[cfg.level] || 0) + 1; store.set(KEY + '-ranking', vit); }
-    $('es').textContent = `${CATS[c].nome} categoria, placar ${m.history.map(h => h.join(' a ')).join(', ')}.`;
+    const c = Padel.catIndex(cfg.level), antes = melhor(), sobe = w && !cfg.online && c + 1 < CATS.length;
+    show('again', !cfg.convidado); if (cfg.online) $('again').textContent = 'Jogar de novo';
+    if (w && !cfg.online) { vit[cfg.level] = (vit[cfg.level] || 0) + 1; store.set(KEY + '-ranking', vit); }
+    $('es').textContent = `${CATS[c].nome} categoria, placar ${m.history.map(h => h.join(' a ')).join(', ')}.${cfg.convidado ? ' Se o outro jogador começar outra partida, você entra direto.' : ''}`;
     $('subiu').textContent = c === CATS.length - 1 ? 'Você venceu na Primeira, a categoria mais alta!' : `${antes < 0 ? 'Você entrou no ranking' : 'Seu ranking subiu'}: ${CATS[c].nome} categoria.`;
-    show('subiu', w && c > antes); show('next', sobe); $('again').classList.toggle('alt', sobe);
+    show('subiu', w && !cfg.online && c > antes); show('next', sobe); $('again').classList.toggle('alt', sobe);
     if (sobe) $('next').textContent = `Jogar na ${CATS[c + 1].nome}`;
     $('stats').innerHTML = [['', 'Vocês', 'Rivais'], ['Pontos ganhos', ...s.points], ['Bolas vencedoras', ...s.winners], ['Erros', ...s.errors], ['Maior troca de bola', s.longest + ' golpes', '']]
       .map(r => `<tr>${r[2] === '' && r[0] ? `<td>${r[0]}</td><td colspan="2">${r[1]}</td>` : r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
     setMode('end');
   }
+  const JOGO = [['Saque', 'Sem direção, vai na diagonal, no corpo. Aponte para o meio e ele vai no T, no centro; para fora, vai no vidro lateral'],
+    ['Revés', 'Deixe a bola passar à esquerda do seu jogador e bata: sai mais fraco e cortado, e quica baixo'],
+    ['Chiquita', 'Bater fraco com a direção para trás, quando os rivais estão na rede: cai nos pés deles'],
+    ['Bajada', 'Bater forte na bola alta que voltou do vidro do fundo']];
   function help(from) {
     helpFrom = from;
-    const k = touch() ? [['Arraste o dedo', 'Anda e mira, em qualquer lugar da tela'], ['Bater', 'Golpe normal, voleio e saque'], ['Lob', 'Toque rápido: lob curto. Segurando: alto e fundo'], ['Smash', 'Bola alta. Na marca, pode sair da quadra. Em bola baixa, deixadinha']]
-      : [['Setas ou WASD', 'Anda e mira'], ['Espaço ou J', 'Golpe normal, voleio e saque'], ['K', 'Lob. Toque rápido: curto. Segurando: alto e fundo'], ['L', 'Smash em bola alta. Na marca, pode sair da quadra. Em bola baixa, deixadinha'], ['C', 'Troca a câmera'], ['P', 'Pausa']];
+    const k = touch() ? [['Arraste o dedo', 'Anda e mira, em qualquer lugar da tela'], ['Bater', 'Golpe normal, voleio e saque. Em bola alta é bandeja; na marca amarela, víbora'], ['Lob', 'Toque rápido: lob curto. Segurando: alto e fundo'], ['Smash', 'Bola alta. Na marca e perto da rede, sai por 3. Em bola baixa, deixadinha'], ...JOGO]
+      : [['Setas ou WASD', 'Anda e mira'], ['Espaço ou J', 'Golpe normal, voleio e saque. Em bola alta é bandeja; na marca amarela, víbora'], ['K', 'Lob. Toque rápido: curto. Segurando: alto e fundo'], ['L', 'Smash em bola alta. Na marca e perto da rede, sai por 3. Em bola baixa, deixadinha'], ...JOGO, ['C', 'Troca a câmera'], ['P', 'Pausa']];
     $('keys').innerHTML = k.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
     setMode('help');
   }
@@ -237,14 +281,15 @@
   function release(id) { if (active !== id) return; active = null; if (mode === 'play') game.release(); }
   function clearInput() {
     down.clear(); solta(); active = null; setInput();
-    if (game) { game.charging = false; game.charge = 0; const p = game.players[0]; p.arm = null; p.pre = null; }
+    if (game && game.remoto) { if (mode !== 'end') game.cancela(); }
+    else if (game) { game.charging = false; game.charge = 0; const p = game.players[0]; p.arm = null; p.pre = null; }
     document.querySelectorAll('#btns button').forEach(b => b.classList.remove('on'));
   }
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'KeyP' || e.code === 'Escape') {
       if (e.repeat) return;
-      if (mode === 'play') setMode('paused'); else if (mode === 'paused') setMode('play'); else if (mode === 'help') setMode(helpFrom); else if (mode === 'instalar') setMode('menu');
+      if (mode === 'play') setMode('paused'); else if (mode === 'paused') setMode('play'); else if (mode === 'help') setMode(helpFrom); else if (mode === 'instalar') setMode('menu'); else if (mode === 'sala') $('back3').onclick();
       return;
     }
     if (mode !== 'play') return;
@@ -280,22 +325,43 @@
     b.addEventListener('contextmenu', e => e.preventDefault());
   });
 
+  // ---------- Sem zoom no celular ----------
+  // O iPhone ignora o "user-scalable=no", então os gestos de zoom são barrados aqui: pinça, toque duplo e dois dedos (andar + bater).
+  const naoPassivo = { passive: false }, barra = e => { if (e.cancelable) e.preventDefault(); };
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(t, barra, naoPassivo);
+  document.addEventListener('touchstart', e => { if (e.touches.length > 1 && mode !== 'play' || mode === 'play' && !e.target.closest('#top')) barra(e); }, naoPassivo);     // #top fica de fora: aqueles botões dependem do clique
+  document.addEventListener('touchmove', e => { if (mode === 'play' || e.touches.length > 1) barra(e); }, naoPassivo);
+  // Se mesmo assim a tela ampliar, mexer na ficha de viewport faz o navegador voltar ao tamanho normal
+  const vv = window.visualViewport, ficha = document.querySelector('meta[name=viewport]');
+  if (vv && ficha) {
+    const normal = ficha.content; let volta = 0;
+    const confere = () => {
+      if (vv.scale < 1.02) return; clearTimeout(volta);
+      volta = setTimeout(() => { ficha.content = normal + ',minimum-scale=1'; setTimeout(() => { ficha.content = normal; scrollTo(0, 0); }, 60); }, 150);
+    };
+    vv.addEventListener('resize', confere); confere();
+  }
+
   // ---------- Relógio ----------
   let last = 0, acc = 0, abrindo = true;
   function fechaAbertura() { abrindo = false; $('abre').classList.add('sai'); setTimeout(() => show('abre', false), 400); }
   function frame(t) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (t - last) / 1000 || 0); last = t;
-    const on = mode === 'play' || mode === 'menu';
+    cuidaSala(t);
+    const remoto = !!(game && game.remoto), on = mode === 'menu' || mode === 'sala' || (mode === 'play' && (remoto || !cfg.online || !Online.parado()));
+    if (remoto) { game.passo(dt); if (mode === 'play' && game.phase === 'over' && game.m.winner >= 0) finish(); }
+    else if (cfg.online) Online.aplica(game);
     if (on) {
       if (deitada !== scene.lado()) setInput();
       slow = game.phase === 'dead' && game.phaseT < 0.35 ? 0.45 : 1;   // câmera lenta no fim do ponto
-      acc += dt * slow;
+      if (!remoto) acc += dt * slow;
       while (acc >= Padel.DT) { acc -= Padel.DT; game.step(); if (mode === 'end') break; if (mode === 'play') falas.passo(game); }
-      hint();
     }
+    if (mode === 'play' || mode === 'menu') hint();
+    if (cfg.online && !remoto) Online.envia(game, mode !== 'play' && mode !== 'end');
     if (abrindo) { const c = scene.carga(); $('load').style.width = c * 100 + '%'; if (c >= 1 && t > 1700) fechaAbertura(); }
-    scene.draw(game, on ? dt : 0, mode === 'menu' || mode === 'instalar' || (mode === 'help' && helpFrom === 'menu'), t / 1000);
+    scene.draw(game, on ? dt : 0, mode === 'menu' || mode === 'sala' || mode === 'instalar' || (mode === 'help' && helpFrom === 'menu'), t / 1000);
     if (mode === 'play') { baloes(); medidor(t); }
   }
 
@@ -305,7 +371,7 @@
     if (c) {
       marca(Padel.catIndex(c.level));
       for (const n of ['length', 'side']) { const i = [...document.querySelectorAll(`input[name=${n}]`)].find(x => x.value === c[n]); if (i) i.checked = true; }
-      $('assist').checked = c.assist !== false; $('golden').checked = !!c.golden;
+      $('assist').checked = c.ajuda === true; $('golden').checked = !!c.golden;
     }
     try { scene = criarCena($('cv')); } catch (e) {
       const p = document.querySelector('#form p'); fechaAbertura(); p.textContent = window.THREE ? 'Seu navegador não conseguiu abrir o 3D. Ative a aceleração de hardware ou tente outro navegador.' : 'O 3D não carregou. Confira a internet e recarregue a página.';
@@ -316,6 +382,6 @@
     requestAnimationFrame(frame);
   }
   const hot = window.claude && window.claude.hot;
-  if (hot && hot.snapshot) hot.snapshot(() => (mode === 'play' || mode === 'paused') ? { cfg, vit, vista: scene.vistas[vista], match: game.m } : { cfg: readForm(), vit, vista: scene ? scene.vistas[vista] : '' });
+  if (hot && hot.snapshot) hot.snapshot(() => (mode === 'play' || mode === 'paused') && !cfg.online ? { cfg, vit, vista: scene.vistas[vista], match: game.m } : { cfg: readForm(), vit, vista: scene ? scene.vistas[vista] : '' });
   if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
 }

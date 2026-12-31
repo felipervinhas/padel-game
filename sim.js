@@ -8,9 +8,10 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const netH = x => 0.88 + 0.04 * Math.min(1, Math.abs(x) / W);
   const sideTop = z => (Math.abs(z) > 8 ? 4 : 3);
-  const BACK_TOP = 4;
+  const BACK_TOP = 4, PORTA = 1.1;      // PORTA: abertura ao lado da rede, em cada meia quadra (o regulamento da FIP permite de 0,72 a 1,10 m)
   const sideGlass = (z, y) => { const a = Math.abs(z); return a > 8 ? y < 3 : a > 6 ? y < 2 : false; };
 
+  const PIQUE = 1.45;              // quanto se corre a mais atrás de uma bola que sai da quadra
   const CERTA = [0.69, 0.88];      // a marca amarela da barra: força cheia sem perder a mira (vale para o saque e para os golpes)
   // Categorias, da mais fácil para a mais difícil. speed = corrida (m/s), react = demora para reagir (s),
   // sd = imprecisão, power = força, brain = escolha do lado vazio, miss = chance de errar feio,
@@ -30,7 +31,7 @@
   // ---------- Bola ----------
   // Avança a bola um passo e avisa cada toque por ev(tipo, detalhe). rnd = 0 deixa previsível.
   function stepBall(b, ev, rnd) {
-    const pz = b.z, py = b.y;
+    const pz = b.z, py = b.y, px = b.x;
     const s = Math.hypot(b.vx, b.vy, b.vz), k = 1 - DRAG * s * DT;
     b.vx *= k; b.vz *= k; b.vy = b.vy * k - G * DT;
     b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT;
@@ -51,15 +52,23 @@
     if (b.y < R && b.vy < 0) {
       b.y = R;
       const kick = b.kick || 1;
+      if (b.spin) { b.vx += b.spin; b.spin = 0; }      // efeito lateral da víbora: a bola foge para o lado ao quicar
       b.vy = -b.vy * 0.76 * kick;
       const f = kick > 1 ? 0.9 : 0.8;
       b.vx *= f; b.vz *= f; b.kick = 1;
       if (b.vy < 0.35) b.vy = 0;
       ev('floor');
     }
-    if (b.out) return;
+    if (b.out) {
+      // bola devolvida de fora: entra por cima da grade ou pela porta; mais baixo que isso, bate na grade
+      if (Math.abs(px) > W && Math.abs(b.x) <= W && Math.abs(b.z) < L) {
+        if (b.y > sideTop(b.z) || Math.abs(b.z) < PORTA) b.out = false;
+        else { b.x = Math.sign(px) * (W + R); b.vx *= -0.42; b.vy *= 0.75; b.vz *= 0.75; ev('wall', 'mesh'); }
+      }
+      return;
+    }
     if (Math.abs(b.x) > W - R && b.x * b.vx > 0) {
-      if (b.y > sideTop(b.z)) { b.out = true; ev('out', 'side'); return; }
+      if (b.y > sideTop(b.z) || Math.abs(b.z) < PORTA) { b.out = true; ev('out', 'side'); return; }
       const glass = sideGlass(b.z, b.y), sg = Math.sign(b.x);
       b.x = sg * (W - R);
       b.vx *= glass ? -0.76 : -0.42;
@@ -101,6 +110,49 @@
       if (yNet > netH(0) + 0.04 + clear) break;
     }
     return v;
+  }
+
+  // O mesmo, para quem bate do lado de fora: a bola ainda precisa passar por cima da grade lateral (ou pela porta).
+  function solveFora(p, tx, tz, T) {
+    let v = null;
+    for (let i = 0; i < 16; i++, T *= 1.08) {
+      v = solve(p, tx, tz, T, 0.2);
+      const b = { x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, out: true };
+      for (let k = 0; k < 500 && Math.abs(b.x) > W && b.y > 0.1; k++) stepBall(b, () => {}, 0);
+      if (!b.out && (b.y > sideTop(b.z) + 0.45 || Math.abs(b.z) < PORTA - 0.5)) break;
+    }
+    return v;
+  }
+
+  // Smash por 3: quica no meio da quadra, bate no vidro do fundo e sai por cima da grade lateral. Procura uma batida que saia para o lado q.
+  function solvePor3(p, q, d, forca) {
+    let melhor = null, nota = -9;
+    for (const kick of [1.35, 1.55]) for (const tz of [3.2, 4.4, 5.6]) for (const ax of [0.6, 2, 3.4]) for (const vel of [20, 25]) {
+      const tx = q * ax, v = solve(p, tx, d * tz, Math.hypot(tx - p.x, d * tz - p.z) / (vel + forca * 3), 0.12);
+      const b = { x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, kick, out: false }; let n = 0, vidro = false, sai = 0, fim = false;
+      for (let k = 0; k < 480 && !fim; k++) stepBall(b, (t, o) => {
+        if (t === 'floor') { if (n || b.out) fim = true; else if (b.z * d > 0) n = 1; else fim = true; if (b.out && n) sai = k; }
+        else if (t === 'wall') { if (!n || o !== 'glass') fim = true; else if (Math.abs(b.z) > 9.9) vidro = true; }
+        else if (t === 'net' || t === 'cord' || (t === 'out' && (o === 'back' || !n))) fim = true;
+      }, 0);
+      if (!sai || !vidro) continue;
+      const s = -Math.abs(Math.abs(b.x) - 7.2) - Math.abs(Math.abs(b.z) - 4) * 0.3 + Math.random() * 0.8;
+      if (s > nota) { nota = s; melhor = { x: v.x, y: v.y, z: v.z, kick }; }
+    }
+    return melhor;
+  }
+
+  // Anda um passo, sem atravessar a grade. Fica aqui fora porque o jogo online usa no aparelho de quem entrou.
+  function anda(p, vx, vz) {
+    const a = 1 - Math.exp(-14 * DT);
+    p.vx += (vx - p.vx) * a; p.vz += (vz - p.vz) * a;
+    const s = (p.team ? -1 : 1);
+    // a grade separa dentro e fora; no vão da porta dá para atravessar
+    let nx = p.x + p.vx * DT, nz = (p.z + p.vz * DT) * s; const q = Math.sign(p.x) || 1, ax = Math.abs(p.x), IN = 4.7, OUT = 5.35;
+    if (ax > IN && ax < OUT) nz = clamp(nz, 0.6, PORTA - 0.2);
+    else if (nz > PORTA - 0.2) nx = ax <= IN ? clamp(nx, -IN, IN) : q * Math.max(OUT, nx * q);
+    p.x = clamp(nx, -9.3, 9.3);
+    p.z = s * clamp(nz, 0.6, Math.abs(p.x) > 5 ? 11 : 9.6);
   }
 
   // ---------- Placar ----------
@@ -147,23 +199,24 @@
   function createGame(cfg, emit, savedMatch) {
     emit = emit || (() => {});
     const m = savedMatch || newMatch(cfg);
-    const cat = catIndex(cfg.level), lvl = CATS[cat], mate = CATS[Math.max(2, cat)];     // Nico joga na Quarta, ou na sua categoria se for mais alta
+    const cat = catIndex(cfg.level), lvl = CATS[cat], mate = CATS[cfg.online === 'rival' ? cat : Math.max(2, cat)];     // Nico joga na Quarta, ou na sua categoria se for mais alta
+    const outro = cfg.online === 'dupla' ? 1 : cfg.online === 'rival' ? 2 : -1;      // quem a segunda pessoa controla no jogo online
     const humanLane = cfg.side === 'esquerda' ? -1 : 1;
     const mk = (id, team, home, skill, human) => ({
       id, team, home, lane: home, skill, human, x: home * 2.4, z: (team ? -1 : 1) * 7.5, vx: 0, vz: 0,
-      plan: null, swing: null, arm: null, manual: 0, speed: human ? 5 : skill.speed
+      plan: null, swing: null, arm: null, manual: 0, replan: 0, input: { x: 0, z: 0 }, ajuda: !!(id === outro ? cfg.assist2 : cfg.assist), speed: human ? 5 : skill.speed, forte: id === 3 ? 1.5 : id === 2 ? 0.6 : 1      // Téo é o da força (smash), Lia a da mão (víbora, chiquita e lob)
     });
     const g = {
       m, cfg, t: 0, phase: 'ready', phaseT: 0, second: false,
       ball: { x: 0, y: 1, z: 7, vx: 0, vy: 0, vz: 0, kick: 1, out: false },
       players: [
-        mk(0, 0, humanLane, mate, !cfg.demo), mk(1, 0, -humanLane, mate, false),
-        mk(2, 1, -1, lvl, false), mk(3, 1, 1, lvl, false)
+        mk(0, 0, humanLane, mate, !cfg.demo), mk(1, 0, -humanLane, mate, outro === 1),
+        mk(2, 1, -1, lvl, outro === 2), mk(3, 1, 1, lvl, false)
       ],
-      rally: null, attack: [false, false], input: { x: 0, z: 0 }, charge: 0, charging: false,
-      server: 0, receiver: 2, path: [], landing: null, shots: 0, replan: 0
+      rally: null, attack: [false, false], input: null, charge: 0, charging: false,
+      server: 0, receiver: 2, path: [], landing: null, shots: 0
     };
-    const P = g.players, B = g.ball;
+    const P = g.players, B = g.ball; g.input = P[0].input;
     const sgn = team => (team ? -1 : 1);
     const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
 
@@ -186,7 +239,7 @@
       });
       g.rally = null; g.toServe = null; g.fest = -1; g.landing = null; g.path = []; g.charge = 0; g.charging = false;
       g.attack = [s.team === 0, s.team === 1];
-      B.out = false; B.kick = 1; B.vx = B.vy = B.vz = 0;
+      B.out = false; B.kick = 1; B.spin = 0; g.queda = null; B.vx = B.vy = B.vz = 0;
       g.aiServeAt = 1.1 + Math.random() * 0.5;
       setPhase('ready');
       emit('newpoint', { server: g.server, second: g.second });
@@ -214,6 +267,10 @@
       const r = g.rally, side = B.z > 0 ? 0 : 1;
       if (type === 'net') { r.net = true; replanAll(0); return; }
       if (type === 'cord') { r.cord = true; replanAll(0.1); return; }
+      if (type === 'floor' && B.out) {      // quicou do lado de fora
+        if (r.bounces === 0) return endRally(1 - r.last, side === r.last ? 'Não passou' : 'Fora', 'error');
+        return endRally(r.last, r.lastType === 'smash' ? 'Saiu por 3!' : 'Saiu da quadra!', 'winner');
+      }
       if (type === 'floor') {
         if (r.bounces === 0) {
           if (side === r.last) return r.serve ? serveFault(r.net ? 'Saque na rede' : 'Saque curto')
@@ -224,8 +281,9 @@
             if (r.cord) { g.result = 'let'; setPhase('dead'); return emit('fault', { why: 'Let, repete o saque' }); }
           }
           r.bounces = 1;
-        } else endRally(r.last, r.lastType === 'smash' ? 'Smash vencedor' : { paralela: 'Paralela vencedora', curto: 'Lob curto vencedor' }[r.jogada] || 'Dois quiques', 'winner');
+        } else endRally(r.last, r.lastType === 'smash' ? 'Smash vencedor' : { paralela: 'Paralela vencedora', curto: 'Lob curto vencedor' }[r.jogada] || { vibora: 'Víbora vencedora', bajada: 'Bajada vencedora', chiquita: 'Chiquita vencedora' }[r.lastType] || 'Dois quiques', 'winner');
       } else if (type === 'wall') {
+        if (r.bounces && d === 'glass' && Math.abs(B.z) > 9.9) r.vidro = true;
         if (r.bounces === 0) {
           if (side === r.last && d === 'glass' && !r.serve) return;   // contraparede é válida
           return r.serve ? serveFault('Saque fora') : endRally(1 - r.last, side === r.last ? 'Na grade' : 'Fora', 'error');
@@ -234,27 +292,40 @@
         if (d === 'mesh') replanAll(0.05);
       } else if (type === 'out') {
         if (r.bounces === 0) return r.serve ? serveFault('Saque fora') : endRally(1 - r.last, 'Fora', 'error');
-        endRally(r.last, d === 'side' ? 'Saiu por 3!' : 'Saiu por 4!', 'winner');
+        if (d === 'side') return replanAll(0);      // saiu pela lateral depois de quicar: ainda dá para buscar lá fora, antes do segundo quique
+        endRally(r.last, 'Saiu por 4!', 'winner');
       }
     }
 
     // Trajetória futura da bola, até o segundo quique.
     function predict() {
       const b = Object.assign({}, B), out = [];
-      let n = g.rally.bounces, stop = false, land = null;
+      let n = g.rally.bounces, stop = false, land = null; g.queda = null;
       const team = 1 - g.rally.last;
       for (let i = 0; i < 540 && !stop; i++) {
         stepBall(b, (t, d) => {
-          if (t === 'floor') { n++; if (n === 1) land = { x: b.x, z: b.z }; if (n > 1) stop = true; }
-          else if (t === 'out') stop = true;
+          if (t === 'floor' && b.out) { stop = true; if (n) g.queda = { x: b.x, z: b.z }; }
+          else if (t === 'floor') { n++; if (n === 1) land = { x: b.x, z: b.z }; if (n > 1) stop = true; }
+          else if (t === 'out') stop = !n || d === 'back';
+          else if (t === 'wall' && b.out) stop = true;
           else if (t === 'wall' && n === 0 && (b.z > 0 ? 0 : 1) === team) stop = true;
         }, 0);
-        if (i % 2 === 0 && !stop) out.push({ t: g.t + (i + 1) * DT, x: b.x, y: b.y, z: b.z, b: n, s: Math.hypot(b.vx, b.vz) });
+        if (i % 2 === 0 && !stop) out.push({ t: g.t + (i + 1) * DT, x: b.x, y: b.y, z: b.z, b: n, s: Math.hypot(b.vx, b.vz), f: b.out });
       }
       g.path = out;
       if (land) g.landing = land;
       return out;
     }
+    // Distância a correr de p até (x, z), passando pela porta se um dos dois está fora da quadra
+    function caminho(p, x, z) {
+      const a = Math.abs(p.x) > 5, b = Math.abs(x) > 5;
+      if (a === b) return Math.hypot(x - p.x, z - p.z);
+      const q = Math.sign(a ? p.x : x) * 5, e = sgn(p.team) * 0.75;
+      return Math.hypot(q - p.x, e - p.z) + Math.hypot(x - q, z - e);
+    }
+    // Quando a bola vai sair pela lateral, todo mundo dispara
+    const veloz = p => p.speed * (g.phase === 'rally' && g.queda && g.rally.last !== p.team ? PIQUE : 1);
+    const mesmoLado = p => (Math.abs(p.x) > 5) === (Math.abs(B.x) > 5) || Math.abs(B.z) < PORTA;      // não dá para bater através da grade
     const dentro = () => g.rally.bounces > 0 || (g.path.length > 0 && g.path[g.path.length - 1].b > 0);
     // Melhor ponto da trajetória para o jogador p bater.
     function evaluate(p, delay) {
@@ -265,8 +336,9 @@
         if (g.rally.serve && s.b === 0) continue;
         const high = s.y > 1.75, bh = (p.x >= s.x) === (p.team === 0), gap = bh ? 0.6 : 0.78;   // bh = a bola passa do lado do backhand
         const ox = high ? -0.33 * d : p.x >= s.x ? gap : -gap;
-        const sx = clamp(s.x + ox, -4.6, 4.6), sz = d * clamp(s.z * d + 0.3, 0.7, 9.5);
-        const margin = s.t - g.t - delay - Math.max(0, Math.hypot(sx - p.x, sz - p.z) - 0.35) / p.speed - 0.08;
+        if (s.f && Math.abs(s.x) < 5.3 || Math.abs(s.x) > 9.4 || s.z * d > 11) continue;
+        const lf = Math.sign(s.x), sx = s.f ? lf * clamp(Math.abs(s.x + ox), 5.5, 9.2) : clamp(s.x + ox, -4.6, 4.6), sz = d * clamp(s.z * d + 0.3, 0.7, s.f ? 10.8 : 9.5);
+        const margin = s.t - g.t - delay - Math.max(0, caminho(p, sx, sz) - 0.35) / veloz(p) - 0.08;
         const c = { t: s.t, x: s.x, y: s.y, z: s.z, sx, sz, b: s.b, margin };
         if (margin < 0) { if (!late || margin > late.margin) late = c; continue; }
         const az = Math.abs(s.z);
@@ -279,17 +351,19 @@
         if (!best || q > best.q) best = c;
       }
       if (best) return best;
+      if (late && Math.abs(late.x) > W && late.margin < -0.7) return null;      // longe demais: nem sai da quadra
       if (late) late.q = -5 + late.margin * 4;
       return late;
     }
     function assign(team, delay) {
       const two = P.filter(p => p.team === team);
       if (g.rally.deixa && !dentro()) return two.forEach(p => { p.plan = null; });      // os rivais veem que a bola vai para fora e não batem
+      if (two.some(p => p.human) && !dentro()) return two.forEach(p => { p.plan = null; });      // bola dos rivais indo para fora: na sua dupla ninguém se mexe nem bate sozinho
       const e = two.map(p => evaluate(p, g.rally.serve && p.id !== g.receiver ? 9 : delay));
       const v = two.map((p, i) => (e[i] ? e[i].q + (e[i].x * p.lane > -0.2 ? 0.7 : 0) : -99));
       if (g.rally.serve) v[two.findIndex(p => p.id !== g.receiver)] = -999;
       const w = v[0] >= v[1] ? 0 : 1;
-      two.forEach((p, i) => { p.plan = i === w ? e[i] : null; if (p.plan) p.plan.from = g.t + delay; });
+      two.forEach((p, i) => { p.plan = i === w || two.every(q => q.human) ? e[i] : null; if (p.plan) { p.plan.from = g.t + delay; p.plan.sua = i === w; } });
     }
     function replanAll(extra) {
       if (g.phase !== 'rally') return;
@@ -309,27 +383,48 @@
       const az = Math.abs(from.z), h = p.human;      // na mão da pessoa a força muda mais coisa: fraca sai lenta e curta, forte sai rápida e funda
       let shot = type, tz, v, clear = 0.12, kick = 1, T = 0;
       if (type === 'smash' && from.y < 1.65) shot = 'drop';
-      if (type === 'drive' && from.y > 1.75) shot = 'bandeja';
+      const fora = Math.abs(from.x) > W, rivaisNaRede = P.some(o => o.team !== p.team && Math.abs(o.z) < 5);
+      // bajada: ataca a bola alta que voltou do vidro do fundo. Chiquita: mansa e curta, nos pés de quem está na rede
+      if (type === 'drive' && g.rally.vidro && from.y > 1.2 && power > 0.6) shot = 'bajada';
+      else if (type === 'chiquita' || (type === 'drive' && h && rivaisNaRede && az > 4.5 && depth === 0 && power < 0.6)) shot = 'chiquita';
+      if (type === 'drive' && from.y > 1.75 && !g.rally.vidro) shot = power >= (h ? 0.78 : 0.7) && az < 7.5 ? 'vibora' : 'bandeja';
+      if (fora) shot = 'lob';      // de fora só tem um jeito: por cima da grade
+      if (fora || shot === 'vibora' || shot === 'chiquita') jogada = '';      // essas já têm direção própria
       if (shot === 'drive') { tz = 6.3 + depth * 1.9; v = lerp(12, 19, power); if (g.rally.bounces === 0) { shot = 'volley'; v = lerp(11, 16.5, power); } if (h) { tz -= (1 - power) * 2.2; v = shot === 'volley' ? lerp(9.5, 17.5, power) : lerp(11, 20, power); } }
       else if (shot === 'bandeja') { tz = 7.2 + depth * 1.2; v = lerp(h ? 11.5 : 13, h ? 19 : 18, power); }
+      else if (shot === 'bajada') { tz = 6.6 + depth * 1.4; v = lerp(14, 21, power); clear = 0.08; }
+      else if (shot === 'chiquita') { tz = 3 + depth * 0.8; v = 9.5; clear = 0.1; sd *= 0.8; }
+      else if (shot === 'vibora') {      // cortada de lado: vai no canto, quica baixo e foge para o vidro lateral
+        const q = Math.sign(tx) || (from.x > 0 ? -1 : 1); tx = q * Math.max(Math.abs(tx), 3.3);
+        tz = 7.2 + depth * 0.9; v = lerp(14, 20, power); kick = 0.74;
+      }
       else if (shot === 'lob') { tz = 7.9 + depth * 0.8; T = 1.85 + 0.25 * power; if (jogada) { const rede = naRede(1 - p.team); tz = rede ? 5.7 + depth * 0.9 : 2.7 + depth * 1.2; T = rede ? 1.62 : 1.4; } else if (h) { tz -= (1 - power) * 2; T = lerp(1.4, 2.15, power); } }
       else if (shot === 'drop') { tz = 2.3 + depth * 0.6 + (h ? power - 0.5 : 0); v = 7.5; clear = 0.2; }
       else { tz = 5 + depth * 1.5 + az * 0.1; v = lerp(h ? 15 : 20, 32, power); if (power > (h ? 0.77 : 0.7) && az < 5) kick = 1.45; }
+      // revés (bola à esquerda dele): sai um pouco mais fraco e cortado, então quica mais baixo
+      const reves = (from.x - p.x) * d > 0 && (shot === 'drive' || shot === 'volley' || shot === 'bajada' || shot === 'chiquita');
+      if (reves) { v *= 0.9; kick = 0.82; }
       if (passou && shot !== 'smash') tz += passou * (shot === 'lob' ? 0.65 : 0.95);      // passou da marca: a bola foge para o fundo
       if (jogada === 'paralela') { tx = 4.2 * Math.sign(from.x) + gauss() * sd * 0.65; tz += 0.7; v *= 1.12; }
       else tx = clamp(tx, -4.3, 4.3) + gauss() * sd;
       tz = d * Math.max(0.8, tz + gauss() * sd * 1.15);
       if (!T) T = Math.hypot(tx - from.x, tz - from.z) / v;
       const livre = jogada === 'paralela' && aberto(p.team, Math.sign(from.x));      // pega o rival no contrapé
-      const s = solve(from, tx, tz, T, clear);
-      B.vx = s.x; B.vz = s.z; B.vy = s.y + gauss() * sd * 0.7; B.kick = kick; B.out = false;
+      if (fora) { sd *= 0.6; tx = clamp(tx, -3.4, 3.4); tz = d * clamp(Math.abs(tz), 4, 8); }
+      let s = null;
+      if (shot === 'smash' && power > (h ? 0.77 : 0.7) && az < 6 && (h || Math.random() < p.skill.power * 0.45 * p.forte)) {
+        s = solvePor3(from, Math.sign(tx) || 1, d, power);
+        if (s) { kick = s.kick; sd *= 0.3; g.por3 = (g.por3 || 0) + 1; }
+      }
+      if (!s) s = fora ? solveFora(from, tx, tz, 1.2) : solve(from, tx, tz, T, clear);
+      B.vx = s.x; B.vz = s.z; B.vy = s.y + gauss() * sd * 0.7; B.kick = kick; B.out = fora; B.spin = shot === 'vibora' ? Math.sign(tx) * 2.4 : 0;
       p.swing = { t: g.t, type: shot, x: from.x, y: from.y, z: from.z, right: (B.x - p.x) * -d >= 0 };
-      p.arm = null; g.shots++;
+      p.arm = null; P[p.id ^ 1].arm = null; g.shots++; g.landing = null;
       const def = shot === 'lob' || az < 6 || g.attack[p.team];
       g.attack[p.team] = def;
       if (shot === 'smash' || (shot === 'lob' && !(jogada && !naRede(1 - p.team)))) g.attack[1 - p.team] = false;
       g.rally = { last: p.team, lastPlayer: p.id, lastType: shot, bounces: 0, serve: false, peso: !h ? 0 : jogada === 'curto' ? 0.09 : shot === 'lob' || shot === 'drop' ? 0 : Math.max(0, power - 0.5) * 0.09 + (livre ? 0.14 : 0), jogada, passou: passou > 0, deixa: passou > 0 && Math.random() < 0.5 + 0.45 * lvl.brain };
-      emit('hit', { id: p.id, type: shot, power, jogada, livre });
+      emit('hit', { id: p.id, type: shot, power, fora, reves, jogada, livre });
       if (shot === 'smash') replanAll(0.34); else if (jogada === 'curto') replanAll((p.team ? mate : lvl).react + 0.12); else replanAll();
     }
     function aiShot(p) {
@@ -340,8 +435,12 @@
       const cansa = Math.max(0, g.shots - 12) * 0.009;      // troca longa: alguém acaba errando
       const sd = k.sd * (1 + stretch) + (Math.random() < k.miss * hard + cansa + (g.rally.peso || 0) ? 3.4 : 0);      // peso: a bola forte da pessoa também arranca erro
       let type = 'drive', power = clamp(k.power + (Math.random() - 0.5) * 0.4, 0.1, 1.4), depth = Math.random();
-      if (B.y > 1.75) { type = az < 5.5 && rnd < (0.4 + k.power * 0.5) * (g.rally.jogada === 'curto' ? 0.35 : 1) ? 'smash' : 'drive'; }      // o lob curto pega o rival andando para trás: quase sempre sai bandeja
-      else if (oppNet && az > 4.5) { type = rnd < 0.5 ? 'lob' : 'drive'; if (type === 'drive') depth = Math.random() * 0.3; }
+      if (g.rally.vidro && B.y > 1.2) power = clamp(power + 0.35, 0.65, 1.2);      // bajada
+      else if (B.y > 1.75) {      // no alto: perto da rede define; no meio, víbora; mais atrás, bandeja para não perder a rede. O lob curto pega o rival andando para trás: quase sempre sai bandeja
+        type = az < 5.5 && rnd < (0.3 + k.power * 0.4) * p.forte * (g.rally.jogada === 'curto' ? 0.35 : 1) ? 'smash' : 'drive';
+        if (type === 'drive') power = az < 7 && Math.random() < 0.25 + k.power * 0.4 / p.forte ? Math.max(power, 0.75) : Math.min(power, 0.65);
+      }
+      else if (oppNet && az > 4.5) { type = rnd < 0.5 ? 'lob' : rnd < 0.5 + 0.2 * k.brain / p.forte ? 'chiquita' : 'drive'; if (type === 'drive') depth = Math.random() * 0.3; }
       else if (!oppNet && az < 4.5 && rnd < 0.12 * (1 + k.brain)) type = 'smash';
       let tx = 0, bv = -9;
       for (let i = 0; i < 5; i++) {
@@ -355,7 +454,7 @@
       strike(p, type, tx, depth, power, sd, { jogada });
     }
     function humanShot(p) {
-      const a = p.arm, i = g.input;
+      const a = p.arm, i = { x: p.input.x, z: p.input.z * sgn(p.team) };
       const reach = Math.hypot(B.x - p.x, B.z - p.z), stretch = Math.max(0, reach - 1);
       const late = a.late ? 0.18 : 0, power = Math.min(a.c / CERTA[1], 1), passou = Math.max(0, a.c - CERTA[1]) / (1.12 - CERTA[1]);      // 0 a 1
       emit('timing', { late: !!a.late, good: !a.late && stretch < 0.1, passou: passou > 0 });
@@ -368,7 +467,7 @@
       B.x = p.x + 0.3 * -d; B.y = 0.9; B.z = p.z + d * 0.45;
       const tx = -side * clamp(2.4 + aim * 2.0, 0.5, 4.5) + gauss() * sd, tz = d * (5.5 + power * 0.75 + gauss() * sd);
       const v = lerp(11.5, 18, power), s = solve(B, tx, tz, Math.hypot(tx - B.x, tz - B.z) / v, 0.1);
-      B.vx = s.x; B.vy = s.y + gauss() * sd * 0.35; B.vz = s.z; B.kick = 1; B.out = false;
+      B.vx = s.x; B.vy = s.y + gauss() * sd * 0.35; B.vz = s.z; B.kick = 1; B.spin = 0; B.out = false;
       p.swing = { t: g.t, type: 'serve', x: B.x, y: B.y, z: B.z, right: true };
       g.shots = 1;
       g.rally = { last: p.team, lastPlayer: p.id, lastType: 'serve', bounces: 0, serve: true };
@@ -379,36 +478,37 @@
 
     // ---------- Comandos da pessoa ----------
     g.corredor = () => Math.abs(B.x) > 1.2 && aberto(0, Math.sign(B.x));
-    g.press = type => {
-      const p = P[0];
+    g.press = (type, id = 0) => {
+      const p = P[id];
       if (!p.human) return;
-      if (g.phase === 'serve' && g.server === 0) { if (g.toServe) return; g.charging = true; g.charge = 0; return; }
-      if (g.phase === 'rally' && g.rally.last !== 0) p.arm = { type, t0: g.t, held: true, c: 0 };
+      if (g.phase === 'serve' && g.server === id) { if (g.toServe) return; g.charging = true; g.charge = 0; return; }
+      if (g.phase === 'rally' && g.rally.last !== p.team) p.arm = { type, t0: g.t, held: true, c: 0 };
       else if (g.phase === 'rally') p.pre = { type, t: g.t };   // apertou cedo: guarda por um instante
     };
-    g.release = () => {
-      const p = P[0]; p.pre = null;
-      if (g.charging && g.phase === 'serve') {
-        g.charging = false;
+    g.release = (id = 0, c0) => {      // c0: a força medida no aparelho da outra pessoa
+      const p = P[id]; if (p.pre && !p.pre.solto) p.pre.solto = g.t;
+      if (g.charging && g.phase === 'serve' && g.server === id) {
+        g.charging = false; if (c0 !== undefined) g.charge = c0;
         const c = g.charge, over = Math.max(0, c - CERTA[1]) * 5;
         // mira: seta para fora abre o saque, seta para o meio fecha no T
-        g.toServe = { t: g.t + 0.13, aim: clamp(g.input.x * -g.serveSide, -1, 1), power: Math.min(c, 1), sd: (g.second ? 0.12 : 0.2) + over };   // o tempo de a raquete chegar na bola
+        g.toServe = { t: g.t + 0.13, aim: clamp(p.input.x * -g.serveSide, -1, 1), power: Math.min(c, 1), sd: (g.second ? 0.12 : 0.2) + over };   // o tempo de a raquete chegar na bola
       }
-      if (p.arm && p.arm.held) { p.arm.held = false; p.arm.until = g.t + 0.6; }
+      if (p.arm && p.arm.held) { p.arm.held = false; if (c0 !== undefined) p.arm.c = c0; }
     };
+    g.cancela = (id = 0) => { const p = P[id]; p.arm = p.pre = null; if (g.server === id) { g.charging = false; g.charge = 0; } };
 
     // ---------- Movimento ----------
+    // Para sair da quadra (ou voltar) só pela porta, ao lado da rede.
     function moveTo(p, x, z, k) {
-      const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), s = Math.min(p.speed * k, d * 7);
+      const e = sgn(p.team), la = Math.abs(p.x) > 5, lb = Math.abs(x) > 5; let passa = false;
+      if (la !== lb || (la && lb && p.x * x < 0)) {
+        const q = Math.sign(la ? p.x : x), naPorta = p.z * e < PORTA - 0.2;
+        x = q * (naPorta ? (la ? 4.3 : 5.8) : (la ? 5.6 : 4.5)); z = e * 0.75; passa = true;
+      }
+      const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), s = passa ? veloz(p) * k : Math.min(veloz(p) * k, d * 7);
       drive(p, d > 0.02 ? dx / d * s : 0, d > 0.02 ? dz / d * s : 0);
     }
-    function drive(p, vx, vz) {
-      const a = 1 - Math.exp(-14 * DT);
-      p.vx += (vx - p.vx) * a; p.vz += (vz - p.vz) * a;
-      const s = sgn(p.team);
-      p.x = clamp(p.x + p.vx * DT, -4.7, 4.7);
-      p.z = s * clamp((p.z + p.vz * DT) * s, 0.6, 9.6);
-    }
+    const drive = anda;
     function formation(p) {
       const s = sgn(p.team);
       return { x: clamp(p.lane * 2.3 + B.x * 0.22, -4.2, 4.2), z: s * (g.attack[p.team] ? 3.0 : 7.7) };
@@ -416,17 +516,17 @@
     function stepPlayer(p) {
       if (g.phase === 'ready' || g.phase === 'serve') return moveTo(p, p.spot.x, p.spot.z, 1);
       if (g.phase === 'dead' || g.phase === 'over') return drive(p, 0, 0);
-      const i = g.input, moving = Math.hypot(i.x, i.z) > 0.15;
+      const i = p.input, moving = Math.hypot(i.x, i.z) > 0.15;
       if (p.human) {
-        // soltou antes: o golpe fica armado até a bola chegar, a não ser que ela vá para fora
-        if (p.arm && !p.arm.held && g.t > p.arm.until && !(p.plan && g.t < p.plan.t + 0.25 && dentro())) p.arm = null;
-        const auto = cfg.assist && (p.arm || !moving) && g.t > p.manual;
-        if (moving && !(cfg.assist && p.arm)) {
+        // soltou antes: o golpe fica armado até a bola chegar, vá ela para dentro ou para fora. Só a batida da dupla ou o fim do ponto desarma
+        const auto = p.ajuda && (p.arm || !moving) && g.t > p.manual;
+        if (moving && !(p.ajuda && p.arm && p.plan)) {
           p.manual = g.t + 0.18;
-          const k = p.speed * (p.arm && p.arm.held ? 0.65 : 1) / Math.max(1, Math.hypot(i.x, i.z));
+          const k = veloz(p) * (p.arm && p.arm.held && !g.queda ? 0.65 : 1) / Math.max(1, Math.hypot(i.x, i.z));
           return drive(p, i.x * k, i.z * k);
         }
-        if (!auto && !(cfg.assist && p.arm)) return drive(p, 0, 0);
+        if (!auto && !(p.ajuda && p.arm)) return drive(p, 0, 0);
+        if (g.rally.last !== p.team && !dentro()) return drive(p, 0, 0);      // vai para fora: nem com a ajuda ligada ele anda sozinho
       }
       if (p.plan && g.t >= p.plan.from) return moveTo(p, p.plan.sx, p.plan.sz, 1);
       if (p.plan) return drive(p, p.vx * 0.9, p.vz * 0.9);
@@ -437,10 +537,12 @@
       && !(g.rally.serve && (g.rally.bounces === 0 || p.id !== g.receiver));
     function tryHit(p) {
       if (!canHit(p)) return;
-      const dist = Math.hypot(B.x - p.x, B.z - p.z);
+      const dist = mesmoLado(p) ? Math.hypot(B.x - p.x, B.z - p.z) : 9;
       if (p.human) {
         if (!p.arm) return;
         if (dist > 1.5 || B.y > 2.65) { p.arm.d = undefined; return; }
+        // a bola vai direto no vidro e ele alcança: bate antes de ela encostar
+        if (!dentro() && g.path.length && g.t >= g.path[g.path.length - 1].t - 3 * DT) return humanShot(p);
         const pl = p.plan;
         if (pl && pl.margin >= 0 && g.t < pl.t - DT && Math.hypot(pl.x - p.x, pl.z - p.z) < 1.45) return;   // espera o ponto bom
         const hy = p.arm.type === 'smash' && B.y > 1.7 ? 2.25 : 1.0;
@@ -471,19 +573,20 @@
       if (g.phase === 'serve') {
         if (g.toServe) { const q = g.toServe; if (g.t >= q.t) { g.toServe = null; doServe(s, q.aim, q.power, q.sd); } }
         else if (s.human) { if (g.charging) g.charge = Math.min(1.12, g.charge + DT * 0.95); }
-        else if (g.phaseT > g.aiServeAt) doServe(s, Math.random() * 2 - 1, clamp(s.skill.power + (Math.random() - 0.5) * 0.3, 0.1, 1) * (g.second ? 0.6 : 1), s.skill.sd * (g.second ? 0.45 : 0.85));
+        else if (g.phaseT > g.aiServeAt) doServe(s, [-0.9, -0.9, 0.35, 0.85, 0.85][Math.floor(Math.random() * 5)] + (Math.random() - 0.5) * 0.25, clamp(s.skill.power + (Math.random() - 0.5) * 0.3, 0.1, 1) * (g.second ? 0.6 : 1), s.skill.sd * (g.second ? 0.45 : 0.85));
       }
       if (g.phase === 'rally') {
-        const h = P[0];
-        if (h.human && g.rally.last !== 0) {
-          if (h.pre && !h.arm && g.t - h.pre.t < 1.2) { h.arm = { type: h.pre.type, t0: g.t, held: true, c: 0 }; }
+        for (const h of P) if (h.human && g.rally.last !== h.team) {
+          const q = h.pre;      // clicou pouco antes de o rival bater: vale também
+          if (q && !h.arm && (q.solto ? g.t - q.solto < 0.6 : g.t - q.t < 1.2)) h.arm = { type: q.type, t0: g.t, held: !q.solto, c: q.solto ? Math.min(1.12, (q.solto - q.t) * 1.3) : 0 };
           h.pre = null;
           if (h.arm && h.arm.held) h.arm.c = Math.min(1.12, h.arm.c + DT * 1.3);      // segurar carrega; soltar trava a força
-          if (g.t > g.replan && h.plan) {
+          if (g.t > h.replan && h.plan) {
             // refaz o plano conforme a pessoa anda e troca de golpe
-            g.replan = g.t + 0.1; predict();
-            const e = evaluate(h, 0);
-            if (e) { e.from = h.plan.from; if (h.plan.t > g.t) h.plan = e; }
+            h.replan = g.t + 0.1; predict();
+            const e = dentro() ? evaluate(h, 0) : null;
+            if (!dentro()) h.plan = null;
+            if (e) { e.from = h.plan.from; e.sua = h.plan.sua; if (h.plan.t > g.t) h.plan = e; }
           }
         }
         for (const p of P) { tryHit(p); if (g.phase !== 'rally') break; }
@@ -500,6 +603,6 @@
     return g;
   }
 
-  root.Padel = { CATS, CERTA, catIndex, createGame, newMatch, addPoint, server, pointLabels, solve, stepBall, sideGlass, DT, W, L, SL, netH };
+  root.Padel = { anda, PIQUE, CATS, CERTA, catIndex, createGame, newMatch, addPoint, server, pointLabels, solve, stepBall, sideGlass, DT, W, L, SL, netH };
   if (typeof module !== 'undefined') module.exports = root.Padel;
 })(typeof window !== 'undefined' ? window : globalThis);

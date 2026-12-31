@@ -181,9 +181,9 @@ function criarCena(canvas) {
     for (const q of [-1, 1]) {
       const x = q * W, r = Math.PI / 2, w = q < 0 ? paredes.esq : paredes.dir;
       pane(w, 1.98, 3, x, 1.5, s * 9, r); pane(w, 1.98, 2, x, 1, s * 7, r);
-      fence(w, 2, 1, x, 3.5, s * 9, r); fence(w, 2, 1, x, 2.5, s * 7, r); fence(w, 5.2, 3, x, 1.5, s * 3.4, r);
-      post(w, x + q * 0.05, s * 8, 4); post(w, x + q * 0.05, s * 3.4, 3); post(w, x + q * 0.05, s * 0.8, 3);
-      rail(w, 2, x, 4, s * 9, 1); rail(w, 7.2, x, 3, s * 4.4, 1); rail(w, 2, x, 2, s * 7, 1);
+      fence(w, 2, 1, x, 3.5, s * 9, r); fence(w, 2, 1, x, 2.5, s * 7, r); fence(w, 4.9, 3, x, 1.5, s * 3.55, r);
+      post(w, x + q * 0.05, s * 8, 4); post(w, x + q * 0.05, s * 3.55, 3); post(w, x + q * 0.05, s * 1.1, 3);
+      rail(w, 2, x, 4, s * 9, 1); rail(w, 6.9, x, 3, s * 4.55, 1); rail(w, 2, x, 2, s * 7, 1);
       // refletor preso na estrutura
       const luz = q < 0 ? paredes.luzEsq : paredes.luzDir;
       add(new T.CylinderGeometry(0.045, 0.06, 6, 8), steel, x + q * 0.07, 3, s * 6, luz);
@@ -199,10 +199,10 @@ function criarCena(canvas) {
   // Bancos e bolsas dos jogadores, do lado de fora
   const madeira = mat(0x8a6240);
   for (const [z, c] of [[-2.6, 0x7c2440], [2.6, 0x12706a]]) {
-    for (let i = 0; i < 3; i++) add(box(0.13, 0.045, 1.9), madeira, -7.3 + i * 0.16, 0.46, z);
-    for (let i = 0; i < 2; i++) add(box(0.04, 0.13, 1.9), madeira, -7.42, 0.66 + i * 0.18, z);
-    for (const q of [-0.75, 0.75]) { add(box(0.42, 0.44, 0.05), steel, -7.16, 0.22, z + q); add(box(0.05, 0.5, 0.05), steel, -7.45, 0.68, z + q); }
-    add(box(0.32, 0.3, 0.75), mat(c), -7.12, 0.63, z + 0.35); add(box(0.34, 0.04, 0.6), mat(0x14161a), -7.12, 0.63, z + 0.35);
+    for (let i = 0; i < 3; i++) add(box(0.13, 0.045, 1.9), madeira, -9.3 + i * 0.16, 0.46, z);
+    for (let i = 0; i < 2; i++) add(box(0.04, 0.13, 1.9), madeira, -9.42, 0.66 + i * 0.18, z);
+    for (const q of [-0.75, 0.75]) { add(box(0.42, 0.44, 0.05), steel, -9.16, 0.22, z + q); add(box(0.05, 0.5, 0.05), steel, -9.45, 0.68, z + q); }
+    add(box(0.32, 0.3, 0.75), mat(c), -9.12, 0.63, z + 0.35); add(box(0.34, 0.04, 0.6), mat(0x14161a), -9.12, 0.63, z + 0.35);
   }
 
   const soltos = new Set(Object.values(paredes));
@@ -287,7 +287,7 @@ function criarCena(canvas) {
       return { tipo: 'serve', u: Math.min(u, 0), bola: alvo[i].set(g.ball.x, 0.9, g.ball.z) };
     }
     const l = p.plan;
-    if (g.phase !== 'rally' || !l || g.rally.last === p.team) return null;
+    if (g.phase !== 'rally' || !l || g.rally.last === p.team || (p.human && !p.arm && l.sua === false)) return null;
     let u = Math.min(0, g.t - l.t); if (p.human && !p.arm) u = Math.min(u, -0.34);
     const e = esquerda(p, l.x, l.sx), tipo = l.y > 1.75 ? 'over' : l.b === 0 ? (e ? 'backV' : 'foreV') : e ? 'back' : 'fore';
     return { tipo, u, bola: alvo[i].set(l.x, l.y, l.z) };
@@ -371,6 +371,7 @@ function criarCena(canvas) {
       a.lx = pe ? h.x * 0.62 + B.x * 0.2 : h.x * 0.24 + B.x * 0.34; a.ly = 0.5 + alto * 0.5; a.lz = fundo - 7.5; a.f = (pe ? 62 : 48) - rede * 4;
     }
     a.x = Math.max(-4.5, Math.min(4.5, a.x));
+    if (Math.abs(h.x) > 4.75) { a.x = Math.sign(h.x) * 4.5; a.lx = h.x * 1.12; }      // saiu da quadra: a câmera vira para acompanhar
     for (const k of ['x', 'y', 'z', 'lx', 'ly', 'lz', 'f']) din[k] = din.novo ? a[k] : ease(din[k], a[k], k === 'z' || k === 'y' ? 2.6 : 3.4, dt);
     din.novo = false; tranco = Math.max(0, tranco - dt * 3.2);
     const t = still.matches ? 0 : tranco * tranco * 0.09;
@@ -466,12 +467,13 @@ function criarCena(canvas) {
     });
     const h = g.players[0];
     me.visible = !!h.human; me.position.x = h.x; me.position.z = h.z;
-    const mine = h.human && live && h.plan && g.rally.last !== 0;
+    const mine = h.human && live && h.plan && h.plan.sua !== false && g.rally.last !== 0;
     me.material.color.setHex(mine ? 0xe4f222 : 0xffffff);
     const ch = h.arm ? 0.3 + Math.min(1, h.arm.c / Padel.CERTA[1]) * 0.7 : 0;
     power.visible = ch > 0; power.position.x = h.x; power.position.z = h.z; power.scale.setScalar(0.85 + ch * 0.4);
-    land.visible = live && !!g.landing && g.rally.bounces === 0;
-    if (land.visible) { land.position.x = g.landing.x; land.position.z = g.landing.z; land.scale.setScalar(1 + 0.18 * Math.sin(now * 12)); land.material.color.setHex(g.landing.z > 0 ? 0xe4f222 : 0xffffff); }
+    const cai = live && (g.rally.bounces === 0 ? g.landing : g.queda);      // depois do quique, mostra onde ela cai fora da quadra
+    land.visible = !!cai;
+    if (cai) { land.position.x = cai.x; land.position.z = cai.z; land.scale.setScalar(1 + 0.18 * Math.sin(now * 12)); land.material.color.setHex(cai.z > 0 ? 0xe4f222 : 0xffffff); }
 
     ball.position.set(B.x, B.y + 0.03, B.z); blob.position.x = B.x; blob.position.z = B.z;
     blob.scale.setScalar(1 + B.y * 0.12); blob.material.opacity = 0.6 / (1 + B.y * 0.25);
