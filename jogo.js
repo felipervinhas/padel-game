@@ -106,7 +106,7 @@
     const m = game.m, lab = Padel.pointLabels(m), sv = m.winner < 0 ? Padel.server(m) >> 1 : -1;
     $('sb').innerHTML = [0, 1].map(t => `<tr class="${sv === t ? 'sv' : ''}"><td class="n">${t ? 'Lia e Téo' : 'Você e Nico'}</td>${m.history.map(h => `<td>${h[t]}</td>`).join('')}${m.winner < 0 ? `<td class="g">${m.games[t]}</td><td class="p">${lab[t]}</td>` : ''}</tr>`).join('');
   }
-  let lastHint = null;
+  let lastHint = null, feita = null;      // feita = nome da jogada que a pessoa acabou de fazer
   const touch = () => document.body.classList.contains('touch');
   function hint() {
     let h = '';
@@ -114,6 +114,7 @@
       h = game.charging ? 'Solte dentro da marca amarela' : touch() ? 'Segure Bater para sacar' : 'Segure Espaço para sacar';
     else if (mode === 'play' && game.m.stats.points[0] + game.m.stats.points[1] < 4 && game.phase === 'rally' && game.rally.last !== 0 && game.players[0].plan)
       h = game.players[0].arm ? (game.players[0].arm.held ? 'Solte na marca amarela' : '') : game.players[0].plan.y > 1.8 ? (touch() ? 'Bola alta: Smash!' : 'Bola alta: tecla L!') : touch() ? 'É sua: segure Bater!' : 'É sua: segure Espaço!';
+    if (mode === 'play' && feita && performance.now() < feita.ate) h = feita.nome;
     if (h !== lastHint) { lastHint = h; $('hint').textContent = h; show('hint', !!h); }
     show('bar', mode === 'play' && game.charging);
     if (game.charging) $('bar').firstElementChild.style.width = Math.min(100, game.charge / 1.12 * 100) + '%';
@@ -143,6 +144,7 @@
     }
     if (e === 'hit') { d.type === 'smash' ? (sfx.smash(), scene.tranco(1)) : sfx.hit(d.power); }
     if (mode !== 'play') return;
+    if (e === 'hit' && !d.id && d.jogada) feita = { nome: d.jogada === 'curto' ? 'Lob curto!' : d.livre ? 'Paralela no corredor aberto!' : 'Paralela!', ate: performance.now() + 1000 };
     falas.evento(game, e, d);
     if (e === 'fault') say(d.why, d.why.startsWith('Let') ? '' : 'Segundo saque');
     if (e === 'point') {
@@ -201,8 +203,8 @@
   }
   function help(from) {
     helpFrom = from;
-    const k = touch() ? [['Arraste o dedo', 'Anda e mira, em qualquer lugar da tela'], ['Bater', 'Golpe normal, voleio e saque'], ['Lob', 'Por cima dos rivais. Fraco sai curto, e eles matam a bola'], ['Smash', 'Bola alta. Na marca, pode sair da quadra. Em bola baixa, deixadinha']]
-      : [['Setas ou WASD', 'Anda e mira'], ['Espaço ou J', 'Golpe normal, voleio e saque'], ['K', 'Lob, por cima dos rivais. Fraco sai curto, e eles matam a bola'], ['L', 'Smash em bola alta. Na marca, pode sair da quadra. Em bola baixa, deixadinha'], ['C', 'Troca a câmera'], ['P', 'Pausa']];
+    const k = touch() ? [['Arraste o dedo', 'Anda e mira, em qualquer lugar da tela'], ['Bater', 'Golpe normal, voleio e saque'], ['Lob', 'Toque rápido: lob curto. Segurando: alto e fundo'], ['Smash', 'Bola alta. Na marca, pode sair da quadra. Em bola baixa, deixadinha']]
+      : [['Setas ou WASD', 'Anda e mira'], ['Espaço ou J', 'Golpe normal, voleio e saque'], ['K', 'Lob. Toque rápido: curto. Segurando: alto e fundo'], ['L', 'Smash em bola alta. Na marca, pode sair da quadra. Em bola baixa, deixadinha'], ['C', 'Troca a câmera'], ['P', 'Pausa']];
     $('keys').innerHTML = k.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
     setMode('help');
   }

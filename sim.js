@@ -224,7 +224,7 @@
             if (r.cord) { g.result = 'let'; setPhase('dead'); return emit('fault', { why: 'Let, repete o saque' }); }
           }
           r.bounces = 1;
-        } else endRally(r.last, r.lastType === 'smash' ? 'Smash vencedor' : 'Dois quiques', 'winner');
+        } else endRally(r.last, r.lastType === 'smash' ? 'Smash vencedor' : { paralela: 'Paralela vencedora', curto: 'Lob curto vencedor' }[r.jogada] || 'Dois quiques', 'winner');
       } else if (type === 'wall') {
         if (r.bounces === 0) {
           if (side === r.last && d === 'glass' && !r.serve) return;   // contraparede é válida
@@ -300,7 +300,11 @@
     }
 
     // ---------- Golpes ----------
-    function strike(p, type, tx, depth, power, sd, passou = 0) {
+    // jogada: 'paralela' = reta, rente à lateral; 'curto' = lob rápido que cai logo atrás de quem está na rede, ou perto da rede se os rivais estão no fundo
+    // corredor aberto: nenhum adversário perto da lateral por onde a paralela passa
+    const aberto = (t, lado) => P.every(q => q.team === t || Math.abs(q.x - 4.2 * lado) > 1.25);
+    const naRede = t => P.filter(q => q.team === t && Math.abs(q.z) < 5).length;
+    function strike(p, type, tx, depth, power, sd, { passou = 0, jogada = '' } = {}) {
       const d = -sgn(p.team), from = { x: B.x, y: B.y, z: B.z };
       const az = Math.abs(from.z), h = p.human;      // na mão da pessoa a força muda mais coisa: fraca sai lenta e curta, forte sai rápida e funda
       let shot = type, tz, v, clear = 0.12, kick = 1, T = 0;
@@ -308,23 +312,25 @@
       if (type === 'drive' && from.y > 1.75) shot = 'bandeja';
       if (shot === 'drive') { tz = 6.3 + depth * 1.9; v = lerp(12, 19, power); if (g.rally.bounces === 0) { shot = 'volley'; v = lerp(11, 16.5, power); } if (h) { tz -= (1 - power) * 2.2; v = shot === 'volley' ? lerp(9.5, 17.5, power) : lerp(11, 20, power); } }
       else if (shot === 'bandeja') { tz = 7.2 + depth * 1.2; v = lerp(h ? 11.5 : 13, h ? 19 : 18, power); }
-      else if (shot === 'lob') { tz = 7.9 + depth * 0.8; T = 1.85 + 0.25 * power; if (h) { tz -= (1 - power) * 2; T = lerp(1.4, 2.15, power); } }
+      else if (shot === 'lob') { tz = 7.9 + depth * 0.8; T = 1.85 + 0.25 * power; if (jogada) { const rede = naRede(1 - p.team); tz = rede ? 5.7 + depth * 0.9 : 2.7 + depth * 1.2; T = rede ? 1.62 : 1.4; } else if (h) { tz -= (1 - power) * 2; T = lerp(1.4, 2.15, power); } }
       else if (shot === 'drop') { tz = 2.3 + depth * 0.6 + (h ? power - 0.5 : 0); v = 7.5; clear = 0.2; }
       else { tz = 5 + depth * 1.5 + az * 0.1; v = lerp(h ? 15 : 20, 32, power); if (power > (h ? 0.77 : 0.7) && az < 5) kick = 1.45; }
       if (passou && shot !== 'smash') tz += passou * (shot === 'lob' ? 0.65 : 0.95);      // passou da marca: a bola foge para o fundo
-      tx = clamp(tx, -4.3, 4.3) + gauss() * sd;
+      if (jogada === 'paralela') { tx = 4.2 * Math.sign(from.x) + gauss() * sd * 0.65; tz += 0.7; v *= 1.12; }
+      else tx = clamp(tx, -4.3, 4.3) + gauss() * sd;
       tz = d * Math.max(0.8, tz + gauss() * sd * 1.15);
       if (!T) T = Math.hypot(tx - from.x, tz - from.z) / v;
+      const livre = jogada === 'paralela' && aberto(p.team, Math.sign(from.x));      // pega o rival no contrapé
       const s = solve(from, tx, tz, T, clear);
       B.vx = s.x; B.vz = s.z; B.vy = s.y + gauss() * sd * 0.7; B.kick = kick; B.out = false;
       p.swing = { t: g.t, type: shot, x: from.x, y: from.y, z: from.z, right: (B.x - p.x) * -d >= 0 };
       p.arm = null; g.shots++;
       const def = shot === 'lob' || az < 6 || g.attack[p.team];
       g.attack[p.team] = def;
-      if (shot === 'lob' || shot === 'smash') g.attack[1 - p.team] = false;
-      g.rally = { last: p.team, lastPlayer: p.id, lastType: shot, bounces: 0, serve: false, peso: h && shot !== 'lob' && shot !== 'drop' ? Math.max(0, power - 0.5) * 0.09 : 0, passou: passou > 0, deixa: passou > 0 && Math.random() < 0.5 + 0.45 * lvl.brain };
-      emit('hit', { id: p.id, type: shot, power });
-      if (shot === 'smash') replanAll(0.34); else replanAll();
+      if (shot === 'smash' || (shot === 'lob' && !(jogada && !naRede(1 - p.team)))) g.attack[1 - p.team] = false;
+      g.rally = { last: p.team, lastPlayer: p.id, lastType: shot, bounces: 0, serve: false, peso: !h ? 0 : jogada === 'curto' ? 0.09 : shot === 'lob' || shot === 'drop' ? 0 : Math.max(0, power - 0.5) * 0.09 + (livre ? 0.14 : 0), jogada, passou: passou > 0, deixa: passou > 0 && Math.random() < 0.5 + 0.45 * lvl.brain };
+      emit('hit', { id: p.id, type: shot, power, jogada, livre });
+      if (shot === 'smash') replanAll(0.34); else if (jogada === 'curto') replanAll((p.team ? mate : lvl).react + 0.12); else replanAll();
     }
     function aiShot(p) {
       const k = p.skill, opp = P.filter(o => o.team !== p.team), az = Math.abs(B.z);
@@ -334,7 +340,7 @@
       const cansa = Math.max(0, g.shots - 12) * 0.009;      // troca longa: alguém acaba errando
       const sd = k.sd * (1 + stretch) + (Math.random() < k.miss * hard + cansa + (g.rally.peso || 0) ? 3.4 : 0);      // peso: a bola forte da pessoa também arranca erro
       let type = 'drive', power = clamp(k.power + (Math.random() - 0.5) * 0.4, 0.1, 1.4), depth = Math.random();
-      if (B.y > 1.75) { type = az < 5.5 && rnd < 0.4 + k.power * 0.5 ? 'smash' : 'drive'; }
+      if (B.y > 1.75) { type = az < 5.5 && rnd < (0.4 + k.power * 0.5) * (g.rally.jogada === 'curto' ? 0.35 : 1) ? 'smash' : 'drive'; }      // o lob curto pega o rival andando para trás: quase sempre sai bandeja
       else if (oppNet && az > 4.5) { type = rnd < 0.5 ? 'lob' : 'drive'; if (type === 'drive') depth = Math.random() * 0.3; }
       else if (!oppNet && az < 4.5 && rnd < 0.12 * (1 + k.brain)) type = 'smash';
       let tx = 0, bv = -9;
@@ -343,14 +349,18 @@
         const val = Math.min(...opp.map(o => Math.abs(o.x - c))) * k.brain + Math.random() * 2 * (1 - k.brain) + 0.3 * Math.random();
         if (val > bv) { bv = val; tx = c; }
       }
-      strike(p, type, tx, depth, power, sd);
+      let jogada = '';
+      if (type === 'lob') jogada = Math.random() < 0.08 + 0.3 * (1 - k.brain) ? 'curto' : '';
+      else if (type === 'drive' && Math.abs(B.x) > 1.6 && Math.random() < 0.1 + 0.25 * k.brain && aberto(p.team, Math.sign(B.x))) jogada = 'paralela';
+      strike(p, type, tx, depth, power, sd, { jogada });
     }
     function humanShot(p) {
       const a = p.arm, i = g.input;
       const reach = Math.hypot(B.x - p.x, B.z - p.z), stretch = Math.max(0, reach - 1);
       const late = a.late ? 0.18 : 0, power = Math.min(a.c / CERTA[1], 1), passou = Math.max(0, a.c - CERTA[1]) / (1.12 - CERTA[1]);      // 0 a 1
       emit('timing', { late: !!a.late, good: !a.late && stretch < 0.1, passou: passou > 0 });
-      strike(p, a.type, i.x ? i.x * 3.9 : clamp(-B.x * 0.4, -1.5, 1.5), i.z < -0.3 ? 1 : i.z > 0.3 ? 0 : 0.6, power, lvl.mao * (0.8 + 0.35 * power) + passou * 0.45 + stretch * 0.5 + late + Math.max(0, g.shots - 12) * 0.012, passou);
+      const jogada = a.type === 'lob' ? (power < 0.45 ? 'curto' : '') : a.type === 'drive' && Math.abs(B.x) > 1.2 && i.x * Math.sign(B.x) > 0.5 ? 'paralela' : '';
+      strike(p, a.type, i.x ? i.x * 3.9 : clamp(-B.x * 0.4, -1.5, 1.5), i.z < -0.3 ? 1 : i.z > 0.3 ? 0 : 0.6, power, lvl.mao * (0.8 + 0.35 * power) + passou * 0.45 + stretch * 0.5 + late + Math.max(0, g.shots - 12) * 0.012, { passou, jogada });
     }
 
     function doServe(p, aim, power, sd) {
@@ -368,6 +378,7 @@
     }
 
     // ---------- Comandos da pessoa ----------
+    g.corredor = () => Math.abs(B.x) > 1.2 && aberto(0, Math.sign(B.x));
     g.press = type => {
       const p = P[0];
       if (!p.human) return;

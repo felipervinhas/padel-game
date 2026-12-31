@@ -107,6 +107,31 @@ function play(cfg, erra) {
   console.log(`força ok: Bater de ${toque.v.drive.toFixed(0)} a ${marca.v.drive.toFixed(0)} m/s; pontos: toque ${pc(toque)}, na marca ${pc(marca)}, segurando demais ${pc(demais)}`);
 }
 
+// Jogadas: a paralela sai rente à lateral de quem bate; o lob curto cai na frente do lob fundo
+{
+  const quiques = {}; let jogada = null;
+  for (let i = 0; i < 6; i++) {
+    let over = false;
+    const g = P.createGame({ level: 'quarta', length: 'rapida', assist: true, side: i % 2 ? 'direita' : 'esquerda' }, (e, d) => {
+      if (e === 'hit') jogada = d.id || d.type === 'serve' ? null : d.jogada || (d.type === 'lob' ? 'fundo' : null);
+      if (e === 'ball' && d.type === 'floor' && jogada && g.ball.z < 0) { (quiques[jogada] = quiques[jogada] || []).push([Math.abs(g.ball.x), -g.ball.z]); jogada = null; }
+      if (e === 'over') over = true;
+    });
+    for (let n = 0; !over && n < 432000; n++) {
+      const p = g.players[0];
+      if (g.phase === 'serve' && g.server === 0) { if (!g.charging) g.press('drive'); else if (g.charge > 0.78) g.release(); }
+      if (g.phase === 'rally' && p.plan && !p.arm && g.rally.last !== 0) { p.alvo = Math.random() < 0.5 ? 0.1 : 0.78; g.press(Math.random() < 0.6 ? 'lob' : 'drive'); }
+      g.input.x = p.arm ? Math.sign(g.ball.x) : 0;
+      if (p.arm && p.arm.held && p.arm.c >= p.alvo) g.release();
+      g.step();
+    }
+    assert(over);
+  }
+  const media = (k, i) => quiques[k].reduce((a, q) => a + q[i], 0) / quiques[k].length;
+  assert(media('paralela', 0) > 3.8, 'a paralela não está rente à lateral'); assert(media('curto', 1) < media('fundo', 1) - 1.5, 'o lob curto não está curto');
+  console.log(`jogadas ok: paralela a ${(5 - media('paralela', 0)).toFixed(1)} m da lateral; lob curto cai a ${media('curto', 1).toFixed(1)} m da rede, fundo a ${media('fundo', 1).toFixed(1)} m`);
+}
+
 const N = +process.argv[2] || 8, so = process.argv[3], tabela = {};
 assert.equal(P.CATS.length, 6); assert.equal(P.catIndex('dificil'), 3); assert.equal(P.catIndex('primeira'), 5); assert.equal(P.catIndex(undefined), 0);
 for (const { id } of P.CATS) if (!so || so === id) for (const quem of ['computador', 'craque', 'bom', 'amador']) {
