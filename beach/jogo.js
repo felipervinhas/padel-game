@@ -222,7 +222,7 @@
       .map(r => `<tr>${r[2] === '' && r[0] ? `<td>${r[0]}</td><td colspan="2">${r[1]}</td>` : r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
     setMode('end');
   }
-  const JOGO = [['Saque', 'Um só, sem segunda chance. Vale em qualquer ponto da quadra: aponte para os lados para abrir. Se tocar na rede e passar, segue o jogo'],
+  const JOGO = [['Saque', 'Um só, sem segunda chance. A força manda no comprimento: toque rápido cai curto, na marca vai fundo, e passando dela sai. Vale em qualquer ponto da quadra: aponte para os lados para abrir. Se tocar na rede e passar, segue o jogo'],
     ['Gancho', 'Bater em bola alta que passou à esquerda da cabeça ou foi para o fundo'],
     ['Curta', 'Bater fraco com a direção para trás, ou Smash em bola baixa: cai logo depois da rede']];
   function help(from) {

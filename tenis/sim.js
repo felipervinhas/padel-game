@@ -17,6 +17,8 @@
     { id: 'segunda', nome: 'Segunda', speed: 6.0, react: 0.15, sd: 0.38, power: 0.85, brain: 0.92, miss: 0.042, canto: 3.4, mao: 0.53 },
     { id: 'primeira', nome: 'Primeira', speed: 6.4, react: 0.1, sd: 0.3, power: 1, brain: 1, miss: 0.022, canto: 3.6, mao: 0.6 }
   ];
+  // Saque da pessoa: a força manda no comprimento. 0 = toque rápido, curto; 1 = fim da marca amarela, fundo; acima de 1 = passou da marca, e a bola foge para fora.
+  const forcaSaque = c => (c <= CERTA[1] ? c / CERTA[1] : 1 + (c - CERTA[1]) / (1.12 - CERTA[1]));
   const catIndex = id => Math.max(0, CATS.findIndex(c => c.id === id));
   const LENGTHS = { rapida: { games: 3, sets: 1 }, set: { games: 6, sets: 1 }, completa: { games: 6, sets: 2 } };
 
@@ -242,10 +244,10 @@
         lvl.mao * (0.75 + 0.4 * power) + passou * 0.6 + stretch * 0.5 + (a.late ? 0.15 : 0) + Math.max(0, g.shots - 14) * 0.012, passou);
     }
     const bolaSaque = p => ({ x: p.x + 0.28 * sgn(p.team), z: p.z - sgn(p.team) * 0.35 });
-    function doServe(p, aim, power, sd) {
+    function doServe(p, aim, power, sd, f) {      // f: a força da pessoa; sem ela, é o computador sacando
       const d = -sgn(p.team), side = g.serveSide, q = bolaSaque(p); B.x = q.x; B.z = q.z; B.y = 2.65;
-      const tx = -side * clamp(2 + aim * 1.75, 0.25, 3.9) + gauss() * sd, tz = d * (5.2 + Math.min(1, power) * 0.55 + gauss() * sd), top = 0.3 - 0.15 * power;
-      const s = solve(B, tx, tz, Math.hypot(tx - B.x, tz - B.z) / lerp(22, 50, power), 0.08, top);
+      const tx = -side * clamp(2 + aim * 1.75, 0.25, 3.9) + gauss() * sd, tz = d * ((f === undefined ? 5.2 + Math.min(1, power) * 0.55 : f > 1 ? 5.85 + (f - 1) * 2 : lerp(2.9, 5.85, f)) + gauss() * sd), top = 0.3 - 0.15 * power;
+      const s = solve(B, tx, tz, Math.hypot(tx - B.x, tz - B.z) / (f === undefined ? lerp(22, 50, power) : lerp(14, 50, Math.min(f, 1.1))), 0.08, top);
       B.vx = s.x; B.vy = s.y + gauss() * sd * 0.3; B.vz = s.z; B.kick = 1; B.top = top;
       p.swing = { t: g.t, type: 'serve', x: B.x, y: B.y, z: B.z, right: true }; g.shots = 1;
       g.rally = { last: p.team, lastPlayer: p.id, lastType: 'serve', bounces: 0, serve: true }; setPhase('rally');
@@ -264,7 +266,7 @@
       const p = P[id]; if (p.pre && !p.pre.solto) p.pre.solto = g.t;
       if (g.charging && g.phase === 'serve' && g.server === id) {
         g.charging = false; if (c0 !== undefined) g.charge = c0; const c = g.charge;
-        g.toServe = { t: g.t + TOSS, id, power: Math.min(c, 1), sd: (g.second ? 0.3 : 0.6) * (0.6 + 0.6 * Math.min(c, 1)) + Math.max(0, c - CERTA[1]) * 5 };
+        g.toServe = { t: g.t + TOSS, id, power: Math.min(c, 1), f: forcaSaque(c), sd: (g.second ? 0.25 : 0.45) * (0.6 + 0.6 * Math.min(c, 1)) + Math.max(0, c - CERTA[1]) * 2 };
       }
       if (p.arm && p.arm.held) { p.arm.held = false; if (c0 !== undefined) p.arm.c = c0; }
     };
@@ -310,7 +312,7 @@
         if (g.phase === 'ready' && g.phaseT > 0.7 && (g.phaseT > 4 || P.every(p => Math.hypot(p.x - p.spot.x, p.z - p.spot.z) < 0.25))) { setPhase('serve'); emit('serve', { human: s.human }); }
       }
       if (g.phase === 'serve') {
-        if (g.toServe) { const q = g.toServe; if (g.t >= q.t) { g.toServe = null; doServe(s, q.aim === undefined ? clamp(s.input.x * -g.serveSide, -1, 1) : q.aim, q.power, q.sd); } }      // a mira vale até a hora da batida
+        if (g.toServe) { const q = g.toServe; if (g.t >= q.t) { g.toServe = null; doServe(s, q.aim === undefined ? clamp(s.input.x * -g.serveSide, -1, 1) : q.aim, q.power, q.sd, q.f); } }      // a mira vale até a hora da batida
         else if (s.human) { if (g.charging) g.charge = Math.min(1.12, g.charge + DT * 0.95); }
         else if (g.phaseT > g.aiServeAt) { const k = s.skill; g.toServe = { t: g.t + TOSS, aim: [-0.9, -0.85, 0, 0.85, 0.9][Math.floor(Math.random() * 5)] * (0.5 + 0.5 * k.brain), power: clamp(k.power + (Math.random() - 0.5) * 0.25, 0.05, 1) * (g.second ? 0.55 : 1), sd: g.second ? k.sd * 0.55 : k.sd * 0.8 + 0.6 }; }
       }

@@ -14,6 +14,8 @@
     { id: 'segunda', nome: 'Segunda', speed: 4.1, react: 0.18, sd: 0.31, power: 0.84, brain: 0.92, miss: 0.035, canto: 3.3, mao: 0.41 },
     { id: 'primeira', nome: 'Primeira', speed: 4.25, react: 0.15, sd: 0.25, power: 1, brain: 1, miss: 0.02, canto: 3.5, mao: 0.46 }
   ];
+  // Saque da pessoa: a força manda no comprimento. 0 = toque rápido, curto; 1 = fim da marca amarela, fundo; acima de 1 = passou da marca, e a bola foge para fora.
+  const forcaSaque = c => (c <= CERTA[1] ? c / CERTA[1] : 1 + (c - CERTA[1]) / (1.12 - CERTA[1]));
   const catIndex = id => Math.max(0, CATS.findIndex(c => c.id === id));
   const LENGTHS = { rapida: { games: 3, sets: 1 }, set: { games: 6, sets: 1 }, completa: { games: 6, sets: 2 } };
 
@@ -217,10 +219,10 @@
       strike(p, a.type, i.x ? i.x * 3.3 : clamp(-B.x * 0.4, -1.3, 1.3), i.z < -0.3 ? 1 : i.z > 0.3 ? 0 : 0.55, power, lvl.mao * (0.8 + 0.35 * power) + passou * 0.5 + stretch * 0.45 + (a.late ? 0.15 : 0) + Math.max(0, g.shots - 14) * 0.012, passou);
     }
     const bolaSaque = p => ({ x: p.x + 0.28 * sgn(p.team), z: p.z - sgn(p.team) * 0.35 });
-    function doServe(p, aim, power, sd) {      // vale sacar em qualquer ponto da quadra dos rivais
+    function doServe(p, aim, power, sd, forca) {      // forca: a da pessoa; sem ela, é o computador sacando. Vale sacar em qualquer ponto da quadra dos rivais
       const d = -sgn(p.team), q = bolaSaque(p); B.x = q.x; B.z = q.z; B.y = 2.55;
-      const f = p.human ? 0.25 : 0.25 + 0.3 * p.skill.brain, tx = aim * 3.3 + gauss() * sd - B.wx * f * 0.6, tz = d * (5.6 + Math.min(1, power) * 1.2 + gauss() * sd) - B.wz * f * 0.6;
-      const s = solve(B, tx, tz, Math.hypot(tx - B.x, tz - B.z) / lerp(13, 25, power), 0.1); B.vx = s.x; B.vy = s.y + gauss() * sd * 0.4; B.vz = s.z;
+      const f = p.human ? 0.25 : 0.25 + 0.3 * p.skill.brain, tx = aim * 3.3 + gauss() * sd - B.wx * f * 0.6, tz = d * ((forca === undefined ? 5.6 + Math.min(1, power) * 1.2 : forca > 1 ? 7.2 + (forca - 1) * 2.4 : lerp(2.4, 7.2, forca)) + gauss() * sd) - B.wz * f * 0.6;
+      const s = solve(B, tx, tz, Math.hypot(tx - B.x, tz - B.z) / (forca === undefined ? lerp(13, 25, power) : lerp(9, 25, Math.min(forca, 1.1))), 0.1); B.vx = s.x; B.vy = s.y + gauss() * sd * 0.4; B.vz = s.z;
       p.swing = { t: g.t, type: 'serve', x: B.x, y: B.y, z: B.z, right: true }; g.shots = 1;
       g.rally = { last: p.team, lastPlayer: p.id, lastType: 'serve', bounces: 0, serve: true }; setPhase('rally');
       emit('hit', { id: p.id, type: 'serve', power, kmh: Math.round(Math.hypot(s.x, s.y, s.z) * 3.6) }); replanAll();
@@ -235,7 +237,7 @@
     };
     g.release = (id = 0, c0) => {      // c0: a força medida no aparelho da outra pessoa
       const p = P[id]; if (p.pre && !p.pre.solto) p.pre.solto = g.t;
-      if (g.charging && g.phase === 'serve' && g.server === id) { g.charging = false; if (c0 !== undefined) g.charge = c0; const c = g.charge; g.toServe = { t: g.t + TOSS, power: Math.min(c, 1), sd: 0.32 * (0.6 + 0.6 * Math.min(c, 1)) + Math.max(0, c - CERTA[1]) * 5 }; }
+      if (g.charging && g.phase === 'serve' && g.server === id) { g.charging = false; if (c0 !== undefined) g.charge = c0; const c = g.charge; g.toServe = { t: g.t + TOSS, power: Math.min(c, 1), f: forcaSaque(c), sd: 0.32 * (0.6 + 0.6 * Math.min(c, 1)) + Math.max(0, c - CERTA[1]) * 2 }; }
       if (p.arm && p.arm.held) { p.arm.held = false; if (c0 !== undefined) p.arm.c = c0; }
     };
     g.cancela = (id = 0) => { const p = P[id]; p.arm = p.pre = null; if (g.server === id) { g.charging = false; g.charge = 0; } };
@@ -276,7 +278,7 @@
         if (g.phase === 'ready' && g.phaseT > 0.7 && (g.phaseT > 4 || P.every(p => Math.hypot(p.x - p.spot.x, p.z - p.spot.z) < 0.25))) { setPhase('serve'); emit('serve', { human: s.human }); }
       }
       if (g.phase === 'serve') {
-        if (g.toServe) { const q = g.toServe; if (g.t >= q.t) { g.toServe = null; doServe(s, q.aim === undefined ? clamp(s.input.x, -1, 1) : q.aim, q.power, q.sd); } }      // a mira vale até a hora da batida
+        if (g.toServe) { const q = g.toServe; if (g.t >= q.t) { g.toServe = null; doServe(s, q.aim === undefined ? clamp(s.input.x, -1, 1) : q.aim, q.power, q.sd, q.f); } }      // a mira vale até a hora da batida
         else if (s.human) { if (g.charging) g.charge = Math.min(1.12, g.charge + DT * 0.95); }
         else if (g.phaseT > g.aiServeAt) { const k = s.skill; g.toServe = { t: g.t + TOSS, aim: [-0.9, -0.5, 0, 0.5, 0.9][Math.floor(Math.random() * 5)], power: clamp(k.power + (Math.random() - 0.5) * 0.25, 0.05, 1), sd: k.sd * 0.75 }; }
       }

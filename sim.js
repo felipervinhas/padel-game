@@ -13,6 +13,8 @@
 
   const PIQUE = 1.45;              // quanto se corre a mais atrás de uma bola que sai da quadra
   const CERTA = [0.69, 0.88];      // a marca amarela da barra: força cheia sem perder a mira (vale para o saque e para os golpes)
+  // Saque da pessoa: a força manda no comprimento. 0 = toque rápido, curto; 1 = fim da marca amarela, fundo; acima de 1 = passou da marca, e a bola foge para fora.
+  const forcaSaque = c => (c <= CERTA[1] ? c / CERTA[1] : 1 + (c - CERTA[1]) / (1.12 - CERTA[1]));
   // Categorias, da mais fácil para a mais difícil. speed = corrida (m/s), react = demora para reagir (s),
   // sd = imprecisão, power = força, brain = escolha do lado vazio, miss = chance de errar feio,
   // canto = o quanto abre a bola, mao = imprecisão da pessoa (a pressão aumenta com a categoria)
@@ -462,11 +464,11 @@
       strike(p, a.type, i.x ? i.x * 3.9 : clamp(-B.x * 0.4, -1.5, 1.5), i.z < -0.3 ? 1 : i.z > 0.3 ? 0 : 0.6, power, lvl.mao * (0.8 + 0.35 * power) + passou * 0.45 + stretch * 0.5 + late + Math.max(0, g.shots - 12) * 0.012, { passou, jogada });
     }
 
-    function doServe(p, aim, power, sd) {
+    function doServe(p, aim, power, sd, f) {      // f: a força da pessoa; sem ela, é o computador sacando
       const d = -sgn(p.team), side = g.serveSide;
       B.x = p.x + 0.3 * -d; B.y = 0.9; B.z = p.z + d * 0.45;
-      const tx = -side * clamp(2.4 + aim * 2.0, 0.5, 4.5) + gauss() * sd, tz = d * (5.5 + power * 0.75 + gauss() * sd);
-      const v = lerp(11.5, 18, power), s = solve(B, tx, tz, Math.hypot(tx - B.x, tz - B.z) / v, 0.1);
+      const tx = -side * clamp(2.4 + aim * 2.0, 0.5, 4.5) + gauss() * sd, tz = d * ((f === undefined ? 5.5 + power * 0.75 : f > 1 ? 6.45 + (f - 1) * 2 : lerp(2.6, 6.45, f)) + gauss() * sd);
+      const v = f === undefined ? lerp(11.5, 18, power) : lerp(8.5, 18, Math.min(f, 1.1)), s = solve(B, tx, tz, Math.hypot(tx - B.x, tz - B.z) / v, 0.1);
       B.vx = s.x; B.vy = s.y + gauss() * sd * 0.35; B.vz = s.z; B.kick = 1; B.spin = 0; B.out = false;
       p.swing = { t: g.t, type: 'serve', x: B.x, y: B.y, z: B.z, right: true };
       g.shots = 1;
@@ -491,7 +493,7 @@
         g.charging = false; if (c0 !== undefined) g.charge = c0;
         const c = g.charge, over = Math.max(0, c - CERTA[1]) * 5;
         // mira: seta para fora abre o saque, seta para o meio fecha no T
-        g.toServe = { t: g.t + 0.13, aim: clamp(p.input.x * -g.serveSide, -1, 1), power: Math.min(c, 1), sd: (g.second ? 0.12 : 0.2) + over };   // o tempo de a raquete chegar na bola
+        g.toServe = { t: g.t + 0.13, aim: clamp(p.input.x * -g.serveSide, -1, 1), power: Math.min(c, 1), f: forcaSaque(c), sd: (g.second ? 0.12 : 0.2) + over };   // o tempo de a raquete chegar na bola
       }
       if (p.arm && p.arm.held) { p.arm.held = false; if (c0 !== undefined) p.arm.c = c0; }
     };
@@ -571,7 +573,7 @@
         }
       }
       if (g.phase === 'serve') {
-        if (g.toServe) { const q = g.toServe; if (g.t >= q.t) { g.toServe = null; doServe(s, q.aim, q.power, q.sd); } }
+        if (g.toServe) { const q = g.toServe; if (g.t >= q.t) { g.toServe = null; doServe(s, q.aim, q.power, q.sd, q.f); } }
         else if (s.human) { if (g.charging) g.charge = Math.min(1.12, g.charge + DT * 0.95); }
         else if (g.phaseT > g.aiServeAt) doServe(s, [-0.9, -0.9, 0.35, 0.85, 0.85][Math.floor(Math.random() * 5)] + (Math.random() - 0.5) * 0.25, clamp(s.skill.power + (Math.random() - 0.5) * 0.3, 0.1, 1) * (g.second ? 0.6 : 1), s.skill.sd * (g.second ? 0.45 : 0.85));
       }

@@ -167,7 +167,7 @@
       .map(r => `<tr>${r[2] === '' && r[0] ? `<td>${r[0]}</td><td colspan="2">${r[1]}</td>` : r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
     setMode('end');
   }
-  const JOGO = [['Saque', 'Sem direção, vai no corpo. Aponte para o meio e ele vai no centro; para fora, abre a quadra. A direção vale até a hora da batida'],
+  const JOGO = [['Saque', 'A força manda no comprimento: toque rápido cai curto, na marca vai fundo, e passando dela sai. Sem direção, vai no corpo. Aponte para o meio e ele vai no centro; para fora, abre a quadra. A direção vale até a hora da batida'],
     ['Slice', 'Bater fraco com a direção para trás: a bola flutua e quica baixo'],
     ['Revés', 'Deixe a bola passar à esquerda do seu jogador e bata']];
   function help(from) {
