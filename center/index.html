@@ -91,13 +91,14 @@ footer button{min-height:44px;padding:0 20px;border-radius:6px;background:var(--
       $('r-' + j).textContent = i < 0 ? '' : `Seu ranking: ${NOMES[i]}`;
     }
   }
-  function mostra(j) {
-    if (!JOGOS[j]) j = ''; if (j === atual) return;
+  // '#padel' abre o jogo; '#padel-4821' abre já com o convite para a sala 4821
+  function mostra(h) {
+    const [, q, sala] = /^([a-z]+)(?:-(\d{4}))?$/.exec(h) || [], j = JOGOS[q] ? q : ''; if (j === atual && !sala) return;
     const antes = atual; atual = j; $('palco').replaceChildren(); $('palco').hidden = !j; $('casa').hidden = !!j; document.body.style.background = j ? '#0b1a16' : ''; document.title = j ? JOGOS[j][0] + ' - CenterGame' : 'CenterGame';
     if (!j) { rankings(); if (antes) $('b-' + antes).focus({ preventScroll: true }); return; }
-    const f = document.createElement('iframe'); f.title = JOGOS[j][0]; f.allow = 'autoplay; fullscreen'; f.src = j + '/index.html';
+    const f = document.createElement('iframe'); f.title = JOGOS[j][0]; f.allow = 'autoplay; fullscreen; web-share; clipboard-write'; f.src = j + '/index.html' + (sala ? '#' + sala : '');
     f.onload = () => { try { f.contentWindow.focus(); } catch (e) { /* o primeiro toque já dá o foco */ } };      // o teclado precisa estar no jogo
-    $('palco').append(f);
+    $('palco').append(f); if (sala) history.replaceState(null, '', '#' + j);      // o convite vale uma vez
   }
   const daHash = () => mostra(location.hash.slice(1));
   document.querySelectorAll('button.jogo').forEach(b => { b.onclick = () => { location.hash = b.dataset.jogo; daHash(); }; });

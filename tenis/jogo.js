@@ -140,37 +140,18 @@
   }
   function demo() { cfg = {}; Online.limpa(); ranking(); const o = readForm(); game = Tenis.createGame({ level: 'terceira', length: 'completa', demo: true, piso: o.piso, rival: o.rival }, onEvent); setMode('menu'); }
   function start(c, saved) { cfg = Object.assign({}, c, { level: CATS[Tenis.catIndex(c.level)].id, assist: c.ajuda === true }); c = cfg;      // "ajuda" é a escolha nova; a antiga vinha ligada de fábrica e não vale mais
-    $('pcat').textContent = `${CATS[Tenis.catIndex(c.level)].nome} categoria. A partida está parada.`; game = null; if (c.online) { cfg.assist2 = Online.ajudaDoPar(); Online.novaPartida(c); }
+    $('pcat').textContent = `${CATS[Tenis.catIndex(c.level)].nome} categoria. A partida está parada.`; game = null; if (c.online) { cfg.assist2 = Online.ajudaDoPar(); Online.novaPartida(); }
     game = Tenis.createGame(c, onEvent, saved); board(); setMode('play'); }
   // ---------- Online ----------
+  const Online = criaOnline({ jogo: 'tenis', Motor: Tenis, trocas: { rival: [1, 0] }, corre: (queda, segura) => Tenis.CORRE * (segura ? 0.7 : 1),
+    extra: g => [g.piso, g.rival], poeExtra: (g, x) => { g.piso = String(x[0]); g.rival = x[1] === 'lia' ? 'lia' : 'teo'; } });
   const espera = () => (game && game.remoto ? game.espera() : Online.parado());
   function comecaRemoto() {      // o anfitrião começou: este aparelho entra na partida dele
-    const i = Online.info(); game = null; cfg = { level: CATS[Tenis.catIndex(i.nivel)].id, online: Online.modo(), convidado: true };
+    game = null; cfg = { level: CATS[Tenis.catIndex(Online.info().nivel)].id, online: Online.modo(), convidado: true };
     $('pcat').textContent = 'A partida está parada para vocês dois.';
     game = Online.remoto(onEvent, $('assist').checked); board(); setMode('play');
   }
-  let sT = 0, sLista = null;
-  function telaSala() {
-    setMode('sala'); show('escolhe', true); $('criar').disabled = true; $('sinfo').textContent = 'Conectando…'; sLista = null;
-    Online.conecta().then(ok => { if (mode !== 'sala') return; $('criar').disabled = !ok; $('sinfo').textContent = ok ? 'Abra o jogo nos dois aparelhos. Um cria a sala e o outro entra.' : 'Não consegui conectar. O online funciona no link do Claude, com a sua conta aberta.'; });
-  }
-  function cuidaSala(t) {
-    if (t - sT < 250) return; sT = t;
-    if (Online.papel() === 'anfitriao' && Online.procura() && mode === 'sala') {
-      const m = Online.modo(), c = Object.assign(readForm(), { online: m }); audio(); return start(c);
-    }
-    if (Online.chamou() && (mode === 'sala' || mode === 'end' || mode === 'play' || mode === 'paused')) return comecaRemoto();
-    if (mode !== 'sala' || Online.papel()) return;
-    const l = Online.salas(), chave = JSON.stringify(l); if (chave === sLista) return; sLista = chave;
-    $('salas').replaceChildren(...l.map(s => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'go'; b.textContent = `Entrar na sala ${s.c}`;
-      b.onclick = () => { audio(); Online.entra(s, $('assist').checked); show('escolhe', false); $('sinfo').textContent = 'Entrando na sala ' + s.c + '…'; }; return b;
-    }));
-  }
-  const ONLINE = false;      // online desligado por enquanto: troque para true para o botão voltar ao menu
-  if (ONLINE) for (const ms of [0, 1000, 4000]) setTimeout(() => show('online', Online.temSala()), ms); $('online').onclick = telaSala;
-  $('criar').onclick = () => { audio(); const c = Online.cria('rival', readForm()); show('escolhe', false); $('sinfo').textContent = `Sala ${c} criada. No outro aparelho, abra o TênisSet, toque em "Jogar online" e entre na sala ${c}. A partida começa sozinha.`; };
-  $('back3').onclick = () => { Online.limpa(); setMode('menu'); };
+  const sala = Online.telas({ $, show, setMode, modo: () => mode, form: readForm, audio, comeca: c => start(c), remoto: comecaRemoto });
 
   function finish() {
     const m = game.m, s = m.stats, w = m.winner === 0;
@@ -293,7 +274,7 @@
   function frame(t) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (t - last) / 1000 || 0); last = t;
-    cuidaSala(t);
+    sala.passo(t);
     const remoto = !!(game && game.remoto), on = mode === 'menu' || mode === 'sala' || (mode === 'play' && (remoto || !cfg.online || !Online.parado()));
     if (remoto) { game.passo(dt); if (mode === 'play' && game.phase === 'over' && game.m.winner >= 0) finish(); }
     else if (cfg.online) Online.aplica(game);
@@ -324,6 +305,7 @@
     }
     volume(store.get(KEY + '-som')); window.cenaInfo = scene.info; camera(String((d && d.vista) || store.get(KEY + '-camera')));
     if (d && d.match && d.match.winner < 0) { start(c, d.match); setMode('paused'); } else demo();
+    if (Online.chamadoPeloLink()) sala.abre(Online.chamadoPeloLink());
     requestAnimationFrame(frame);
   }
   const hot = window.claude && window.claude.hot;

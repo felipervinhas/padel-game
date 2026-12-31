@@ -101,11 +101,11 @@
   // cfg: {level, length, side:'direita'|'esquerda', vento, assist, demo}
   function createGame(cfg, emit, savedMatch) {
     emit = emit || (() => {});
-    const m = savedMatch || newMatch(cfg), cat = catIndex(cfg.level), lvl = CATS[cat], mate = CATS[Math.max(2, cat)], lado = cfg.side === 'esquerda' ? -1 : 1;      // Nico joga na Quarta, ou na sua categoria se for mais alta
+    const m = savedMatch || newMatch(cfg), cat = catIndex(cfg.level), lvl = CATS[cat], mate = CATS[cfg.online === 'rival' ? cat : Math.max(2, cat)], outro = cfg.online === 'dupla' ? 1 : cfg.online === 'rival' ? 2 : -1, lado = cfg.side === 'esquerda' ? -1 : 1;      // Nico joga na Quarta, ou na sua categoria se for mais alta
     const mk = (id, home, skill, human) => ({ id, team: id >> 1, home, lane: home, skill, human, x: home * 2, z: sgn(id >> 1) * 5, vx: 0, vz: 0, plan: null, swing: null, arm: null, pre: null, manual: 0, replan: 0,
-      input: { x: 0, z: 0 }, ajuda: !!cfg.assist, speed: human ? CORRE : skill.speed, forte: id === 3 ? 1.5 : id === 2 ? 0.7 : 1 });      // Téo ataca mais; Lia coloca mais (curta e lob)
+      input: { x: 0, z: 0 }, ajuda: !!(id === outro ? cfg.assist2 : cfg.assist), speed: human ? CORRE : skill.speed, forte: id === 3 ? 1.5 : id === 2 ? 0.7 : 1 });      // Téo ataca mais; Lia coloca mais (curta e lob)
     const g = { m, cfg, t: 0, phase: 'ready', phaseT: 0, second: false, vento: { x: 0, z: 0, f: 0 }, ball: { x: 0, y: 1, z: 7, vx: 0, vy: 0, vz: 0, wx: 0, wz: 0 },
-      players: [mk(0, lado, mate, !cfg.demo), mk(1, -lado, mate, false), mk(2, -1, lvl, false), mk(3, 1, lvl, false)],
+      players: [mk(0, lado, mate, !cfg.demo), mk(1, -lado, mate, outro === 1), mk(2, -1, lvl, outro === 2), mk(3, 1, lvl, false)],
       rally: null, attack: [false, false], input: null, charge: 0, charging: false, server: 0, path: [], landing: null, queda: null, shots: 0 };
     const P = g.players, B = g.ball; g.input = P[0].input;
     const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15, setPhase = p => { g.phase = p; g.phaseT = 0; };
@@ -168,7 +168,7 @@
       // bola indo para fora: na sua dupla ninguém avisa nem se mexe por você; os rivais só deixam passar se enxergarem
       if (!g.cai && (two.some(p => p.human) || g.rally.net || Math.random() < 0.25 + 0.45 * k.brain + Math.min(0.4, g.foraPor * 0.5))) return two.forEach(p => { p.plan = null; });
       const e = two.map(p => evaluate(p, delay)), v = two.map((p, i) => (e[i] ? e[i].q + (e[i].x * p.lane > -0.2 ? 0.7 : 0) - (p.id === g.rally.lastPlayer ? 9 : 0) : -99)), w = v[0] >= v[1] ? 0 : 1;
-      two.forEach((p, i) => { p.plan = i === w ? e[i] : null; if (p.plan) { p.plan.from = g.t + (p.human ? 0 : delay); p.plan.sua = true; } });
+      two.forEach((p, i) => { p.plan = i === w || two.every(q => q.human) ? e[i] : null; if (p.plan) { p.plan.from = g.t + (p.human ? 0 : delay); p.plan.sua = i === w; } });
     }
     function replanAll(extra) {
       if (g.phase !== 'rally') return; predict(); const team = 1 - g.rally.last;
@@ -213,7 +213,7 @@
       strike(p, type, tx, depth, power, sd);
     }
     function humanShot(p) {
-      const a = p.arm, i = p.input, stretch = Math.max(0, Math.hypot(B.x - p.x, B.z - p.z) - 1.05), power = Math.min(a.c / CERTA[1], 1), passou = Math.max(0, a.c - CERTA[1]) / (1.12 - CERTA[1]);
+      const a = p.arm, i = { x: p.input.x, z: p.input.z * sgn(p.team) }, stretch = Math.max(0, Math.hypot(B.x - p.x, B.z - p.z) - 1.05), power = Math.min(a.c / CERTA[1], 1), passou = Math.max(0, a.c - CERTA[1]) / (1.12 - CERTA[1]);
       strike(p, a.type, i.x ? i.x * 3.3 : clamp(-B.x * 0.4, -1.3, 1.3), i.z < -0.3 ? 1 : i.z > 0.3 ? 0 : 0.55, power, lvl.mao * (0.8 + 0.35 * power) + passou * 0.5 + stretch * 0.45 + (a.late ? 0.15 : 0) + Math.max(0, g.shots - 14) * 0.012, passou);
     }
     const bolaSaque = p => ({ x: p.x + 0.28 * sgn(p.team), z: p.z - sgn(p.team) * 0.35 });
@@ -228,17 +228,17 @@
 
     // ---------- Comandos ----------
     const TOSS = 0.5;
-    g.press = type => {
-      const p = P[0]; if (!p.human) return;
-      if (g.phase === 'serve' && g.server === 0) { if (g.toServe) return; g.charging = true; g.charge = 0; return; }
-      if (g.phase === 'rally' && g.rally.last !== 0) p.arm = { type, t0: g.t, held: true, c: 0 }; else if (g.phase === 'rally') p.pre = { type, t: g.t };
+    g.press = (type, id = 0) => {
+      const p = P[id]; if (!p.human) return;
+      if (g.phase === 'serve' && g.server === id) { if (g.toServe) return; g.charging = true; g.charge = 0; return; }
+      if (g.phase === 'rally' && g.rally.last !== p.team) p.arm = { type, t0: g.t, held: true, c: 0 }; else if (g.phase === 'rally') p.pre = { type, t: g.t };
     };
-    g.release = () => {
-      const p = P[0]; if (p.pre && !p.pre.solto) p.pre.solto = g.t;
-      if (g.charging && g.phase === 'serve' && g.server === 0) { g.charging = false; const c = g.charge; g.toServe = { t: g.t + TOSS, power: Math.min(c, 1), sd: 0.32 * (0.6 + 0.6 * Math.min(c, 1)) + Math.max(0, c - CERTA[1]) * 5 }; }
-      if (p.arm && p.arm.held) p.arm.held = false;
+    g.release = (id = 0, c0) => {      // c0: a força medida no aparelho da outra pessoa
+      const p = P[id]; if (p.pre && !p.pre.solto) p.pre.solto = g.t;
+      if (g.charging && g.phase === 'serve' && g.server === id) { g.charging = false; if (c0 !== undefined) g.charge = c0; const c = g.charge; g.toServe = { t: g.t + TOSS, power: Math.min(c, 1), sd: 0.32 * (0.6 + 0.6 * Math.min(c, 1)) + Math.max(0, c - CERTA[1]) * 5 }; }
+      if (p.arm && p.arm.held) { p.arm.held = false; if (c0 !== undefined) p.arm.c = c0; }
     };
-    g.cancela = () => { const p = P[0]; p.arm = p.pre = null; if (g.server === 0) { g.charging = false; g.charge = 0; } };
+    g.cancela = (id = 0) => { const p = P[id]; p.arm = p.pre = null; if (g.server === id) { g.charging = false; g.charge = 0; } };
 
     // ---------- Movimento ----------
     function moveTo(p, x, z, k) { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), s = Math.min(p.speed * k, d * 6); anda(p, d > 0.02 ? dx / d * s : 0, d > 0.02 ? dz / d * s : 0); }
@@ -281,11 +281,10 @@
         else if (g.phaseT > g.aiServeAt) { const k = s.skill; g.toServe = { t: g.t + TOSS, aim: [-0.9, -0.5, 0, 0.5, 0.9][Math.floor(Math.random() * 5)], power: clamp(k.power + (Math.random() - 0.5) * 0.25, 0.05, 1), sd: k.sd * 0.75 }; }
       }
       if (g.phase === 'rally') {
-        const h = P[0];
-        if (h.human && g.rally.last !== 0) {
+        for (const h of P) if (h.human && g.rally.last !== h.team) {
           const q = h.pre; if (q && !h.arm && (q.solto ? g.t - q.solto < 0.6 : g.t - q.t < 1.2)) h.arm = { type: q.type, t0: g.t, held: !q.solto, c: q.solto ? Math.min(1.12, (q.solto - q.t) * 1.3) : 0 };
           h.pre = null; if (h.arm && h.arm.held) h.arm.c = Math.min(1.12, h.arm.c + DT * 1.3);
-          if (g.t > h.replan && h.plan) { h.replan = g.t + 0.1; predict(); const e = g.cai ? evaluate(h, 0) : null; if (!g.cai) h.plan = null; else if (e && h.plan.t > g.t) { e.from = 0; e.sua = true; h.plan = e; } }
+          if (g.t > h.replan && h.plan) { h.replan = g.t + 0.1; predict(); const e = g.cai ? evaluate(h, 0) : null; if (!g.cai) h.plan = null; else if (e && h.plan.t > g.t) { e.from = 0; e.sua = h.plan.sua; h.plan = e; } }
         }
         for (const p of P) { tryHit(p); if (g.phase !== 'rally') break; }
       }

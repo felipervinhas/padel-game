@@ -141,6 +141,7 @@
   const JOGADAS = { gancho: 'Gancho!', curta: 'Curta!' }, veloc = { txt: '', ate: 0 };
   function onEvent(e, d) {
     if (!scene || !game) return;
+    if (cfg.online && !game.remoto) Online.grava(game, e, d);
     if (e === 'ball') {
       const b = game.ball;
       if (d.type === 'floor') { { sfx.areia(); scene.puff(b.x, 0.03, b.z); }}
@@ -182,9 +183,10 @@
   }
   function setMode(m) {
     mode = m;
-    for (const s of ['menu', 'help', 'instalar', 'paused', 'end']) show(s, m === s);
+    for (const s of ['menu', 'help', 'instalar', 'sala', 'paused', 'end']) show(s, m === s);
     const inGame = m === 'play' || m === 'paused' || m === 'end' || (m === 'help' && helpFrom === 'paused');
     show('score', inGame); if (m !== 'play') show('vento', false); else if (game) selo(); show('top', m === 'play'); show('touch', m === 'play');
+    if (cfg.online && game && game.players) { if (game.remoto) game.pausa(m === 'paused' || m === 'help'); else Online.envia(game, m !== 'play' && m !== 'end', true); }
     if (m !== 'play') { show('hint', false); show('bar', false); show('forca', false); forca = null; lastHint = null; $('msg').classList.remove('on'); clearInput(); cala(); }
     show('falas', m === 'play');
     const f = { menu: 'play', help: 'back', instalar: 'back2', sala: 'back3', paused: 'resume', end: $('next').hidden ? ($('again').hidden ? 'tomenu' : 'again') : 'next' }[m];
@@ -192,10 +194,19 @@
   }
   function demo() { cfg = {}; Online.limpa(); ranking(); game = Beach.createGame({ level: 'terceira', length: 'completa', demo: true, vento: readForm().vento }, onEvent); setMode('menu'); }
   function start(c, saved) { cfg = Object.assign({}, c, { level: CATS[Beach.catIndex(c.level)].id, assist: c.ajuda === true }); c = cfg;      // "ajuda" é a escolha nova; a antiga vinha ligada de fábrica e não vale mais
-    $('pcat').textContent = `${CATS[Beach.catIndex(c.level)].nome} categoria. A partida está parada.`; game = null; falas = c.online ? MUDO : Falas.cria(diz); [...$('falas').children].forEach(b => { b.hidden = true; });
+    $('pcat').textContent = `${CATS[Beach.catIndex(c.level)].nome} categoria. A partida está parada.`; game = null; falas = c.online ? MUDO : Falas.cria(diz); if (c.online) { cfg.assist2 = Online.ajudaDoPar(); Online.novaPartida(); } [...$('falas').children].forEach(b => { b.hidden = true; });
     game = Beach.createGame(c, onEvent, saved); board(); setMode('play'); selo(); falas.evento(game, 'newpoint', { server: game.server, second: false }); }
-  // O jogo online ainda não existe no beach tennis: aqui só um substituto vazio
-  const nada = () => {}, Online = { limpa: nada }, MUDO = null, espera = () => '';
+  // ---------- Online ----------
+  const Online = criaOnline({ jogo: 'beach', Motor: Beach, trocas: { dupla: [1, 0, 2, 3], rival: [2, 3, 0, 1] }, corre: (queda, segura) => Beach.CORRE * (segura ? 0.72 : 1),
+    extra: g => [g.vento.x, g.vento.z, g.vento.f].map(v => Math.round(v * 100) / 100), poeExtra: (g, x, k) => { g.vento = { x: +x[0] * k || 0, z: +x[1] * k || 0, f: +x[2] || 0 }; } });
+  const MUDO = { evento() {}, passo() {} };      // com duas pessoas, ninguém fala pelo parceiro
+  const espera = () => (game && game.remoto ? game.espera() : Online.parado());
+  function comecaRemoto() {      // o anfitrião começou: este aparelho entra na partida dele
+    game = null; falas = MUDO; cfg = { level: CATS[Beach.catIndex(Online.info().nivel)].id, online: Online.modo(), convidado: true };
+    $('pcat').textContent = 'A partida está parada para vocês dois.'; [...$('falas').children].forEach(b => { b.hidden = true; });
+    game = Online.remoto(onEvent, $('assist').checked); board(); setMode('play');
+  }
+  const sala = Online.telas({ $, show, setMode, modo: () => mode, form: readForm, audio, comeca: c => start(c), remoto: comecaRemoto });
 
   function finish() {
     const m = game.m, s = m.stats, w = m.winner === 0;
@@ -259,7 +270,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'KeyP' || e.code === 'Escape') {
       if (e.repeat) return;
-      if (mode === 'play') setMode('paused'); else if (mode === 'paused') setMode('play'); else if (mode === 'help') setMode(helpFrom); else if (mode === 'instalar') setMode('menu');
+      if (mode === 'play') setMode('paused'); else if (mode === 'paused') setMode('play'); else if (mode === 'help') setMode(helpFrom); else if (mode === 'instalar') setMode('menu'); else if (mode === 'sala') $('back3').onclick();
       return;
     }
     if (mode !== 'play') return;
@@ -318,8 +329,10 @@
   function frame(t) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (t - last) / 1000 || 0); last = t;
-    const remoto = !!(game && game.remoto), on = mode === 'menu' || mode === 'sala' || (mode === 'play' && true);
+    sala.passo(t);
+    const remoto = !!(game && game.remoto), on = mode === 'menu' || mode === 'sala' || (mode === 'play' && (remoto || !cfg.online || !Online.parado()));
     if (remoto) { game.passo(dt); if (mode === 'play' && game.phase === 'over' && game.m.winner >= 0) finish(); }
+    else if (cfg.online) Online.aplica(game);
     if (on) {
       if (deitada !== scene.lado()) setInput();
       slow = game.phase === 'dead' && game.phaseT < 0.35 ? 0.45 : 1;   // câmera lenta no fim do ponto
@@ -327,6 +340,7 @@
       while (acc >= Beach.DT) { acc -= Beach.DT; game.step(); if (mode === 'end') break; if (mode === 'play') falas.passo(game); }
     }
     if (mode === 'play' || mode === 'menu') hint();
+    if (cfg.online && !remoto) Online.envia(game, mode !== 'play' && mode !== 'end');
     if (abrindo) { const c = scene.carga(); $('load').style.width = c * 100 + '%'; if (c >= 1 && t > 1700) fechaAbertura(); }
     scene.draw(game, on ? dt : 0, mode === 'menu' || mode === 'sala' || mode === 'instalar' || (mode === 'help' && helpFrom === 'menu'), t / 1000);
     if (mode === 'play') { baloes(); medidor(t); }
@@ -346,6 +360,7 @@
     }
     volume(store.get(KEY + '-som')); window.cenaInfo = scene.info; camera(String((d && d.vista) || store.get(KEY + '-camera')));
     if (d && d.match && d.match.winner < 0) { start(c, d.match); setMode('paused'); } else demo();
+    if (Online.chamadoPeloLink()) sala.abre(Online.chamadoPeloLink());
     requestAnimationFrame(frame);
   }
   const hot = window.claude && window.claude.hot;

@@ -236,7 +236,8 @@ function criarCena(canvas) {
       giro[i] = ease(giro[i], want, 7, dt);
       const pulo = gp && gp.tipo === 'over' && gp.bola.y > 2.2 ? (gp.bola.y - 2.2) * Math.exp(-((gp.u / 0.17) ** 2)) : 0;
       const segura = serving && (!g.toServe || g.toServe.t - g.t > 0.3);
-      atletas[i].update({
+      atletas[g.atletas ? g.atletas[i] : i].update({      // online, cada pessoa fica com o mesmo atleta nos dois aparelhos
+       
         x: p.x, z: p.z, vx: p.vx, vz: p.vz, yaw: giro[i], dt, golpe: gp, pulo, atento: g.phase === 'rally' || g.phase === 'serve',
         olhar: perto ? olho.copy(cam.position) : olho.set(B.x, B.y, B.z), festa,
         maoEsq: segura ? mao.set(B.x, Math.min(1.7, B.y) - 0.04, B.z) : null

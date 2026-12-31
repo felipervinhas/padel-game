@@ -3,8 +3,8 @@
 // Cada jogo vai para a sua pasta: padel/ (que vem da raiz do projeto), tenis/ e beach/. Os três usam a mesma lib/ e os mesmos modelos/.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
 const RAIZ = path.dirname(fileURLToPath(import.meta.url)), DIST = path.join(RAIZ, 'dist');
-const PADEL = ['index.html', 'marca.js', 'sim.js', 'jogadores.js', 'cena.js', 'falas.js', 'vozes.js', 'online.js', 'jogo.js'], PASTAS = ['modelos', 'lib'];
-const { AWS_APP_ID: app, AWS_BRANCH: ramo, SITE_URL: site } = process.env;      // o Amplify informa os dois primeiros
+const PADEL = ['index.html', 'marca.js', 'sim.js', 'jogadores.js', 'cena.js', 'falas.js', 'vozes.js', 'jogo.js'], PASTAS = ['modelos', 'lib'];
+const { AWS_APP_ID: app, AWS_BRANCH: ramo, SITE_URL: site, SALA_URL: salas } = process.env;      // o Amplify informa os dois primeiros
 const endereco = (site || (app && ramo ? `https://${ramo.replace(/\//g, '-')}.${app}.amplifyapp.com` : '')).replace(/\/$/, '');
 const le = f => fs.readFileSync(path.join(RAIZ, f), 'utf8'), grava = (f, t) => fs.writeFileSync(path.join(DIST, f), t);
 const troca = (t, a, b, onde) => { if (!t.includes(a)) throw new Error(`${onde} perdeu "${a}"`); return t.replaceAll(a, b); };
@@ -17,7 +17,9 @@ for (const p of PASTAS) fs.cpSync(path.join(RAIZ, p), path.join(DIST, p), { recu
 fs.cpSync(path.join(RAIZ, 'vozes'), path.join(DIST, 'padel/vozes'), { recursive: true });      // o beach tennis também usa estas falas
 for (const p of ['fotos', 'icones']) fs.cpSync(path.join(RAIZ, 'center', p), path.join(DIST, p), { recursive: true });
 fs.copyFileSync(path.join(RAIZ, 'center/compartilhar.png'), path.join(DIST, 'compartilhar.png'));
-grava('index.html', le('center/index.html')); grava('app.js', le('app.js'));
+grava('index.html', le('center/index.html')); grava('app.js', le('app.js')); grava('online.js', le('online.js'));
+if (salas && !/^wss:\/\/[\w.-]+(:\d+)?(\/[\w./-]*)?$/.test(salas)) throw new Error('SALA_URL precisa começar com wss:// (recebi: ' + salas + ')');
+grava('servidor.js', salas ? `window.SALA_URL = '${salas}';\n` : le('servidor.js'));      // sem endereço, o botão "Jogar online" não aparece
 
 // O botão que volta para a escolha de jogos entra no menu de cada um
 const VOLTA = `<script>{
@@ -27,7 +29,7 @@ const VOLTA = `<script>{
 </body>`;
 for (const f of PADEL) {
   let t = le(f);
-  if (f === 'index.html') { t = troca(troca(t, 'url(lib/', 'url(../lib/', f), 'src="lib/', 'src="../lib/', f); t = troca(t, '<script src="app.js"></script>\n', '', f); t = troca(t, '</body>', VOLTA, f); }
+  if (f === 'index.html') { t = troca(troca(t, 'url(lib/', 'url(../lib/', f), 'src="lib/', 'src="../lib/', f); t = troca(t, '<script src="app.js"></script>\n', '', f); for (const x of ['servidor.js', 'online.js']) t = troca(t, `src="${x}"`, `src="../${x}"`, f); t = troca(t, '</body>', VOLTA, f); }
   if (f === 'cena.js') t = troca(t, "'modelos/'", "'../modelos/'", f);
   grava('padel/' + f, t);
 }

@@ -15,7 +15,8 @@ Desenvolvido por Felipe R. Vinhas.
 - `falas.js`: a conversa entre você e o Nico, com dicas tiradas da previsão da bola
 - `vozes.js` e `vozes/`: as falas gravadas no ElevenLabs, geradas por `conversor/vozes.mjs` (pago: `--custo` mostra a conta, `--gravar` grava só o que falta)
 - `jogo.js`: comandos, som e telas
-- `online.js`: partida entre dois aparelhos (padel e tênis). Está desligado: `ONLINE = false` em `jogo.js`. Só funciona no link do Claude, que oferece a sala; no site precisa de um servidor próprio
+- `online.js`: partida entre dois aparelhos, igual nos três jogos; `servidor.js` guarda o endereço do servidor de salas
+- `servidor/`: o servidor de salas e como instalar (`servidor/LEIA-ME.md`). O botão "Jogar online" só aparece com a variável `SALA_URL` no Amplify
 - `app.js`: botão de instalar, uso sem internet e aviso de versão nova
 - `publicar.mjs`: monta em `dist/` a versão que vai para a internet, com a ficha do app e o `sw.js`
 - `marca.js`, `marca/` e `icones/`: logo e ícones, gerados por `node conversor/marca.mjs` (o nome do jogo fica lá, em `NOME`)

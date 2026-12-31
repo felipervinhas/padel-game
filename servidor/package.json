@@ -1,0 +1,11 @@
+{
+  "name": "centergame-salas",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Servidor de salas do CenterGame: liga dois aparelhos numa partida",
+  "main": "index.mjs",
+  "scripts": { "start": "node index.mjs" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "^8.18.0" }
+}

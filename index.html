@@ -95,6 +95,8 @@ ol{margin:0 0 12px;padding-left:22px}ol li{padding:4px 0}ol svg{width:20px;heigh
 @media(max-width:520px){#score{font-size:16px}#score .n{min-width:96px}#score td{padding:4px 7px}#top{flex-direction:column}#top button{padding:0 10px;font-size:16px}}
 @media(max-height:760px){.card{padding-block:16px}.topo{margin-bottom:8px}.topo h1{flex-basis:min(136px,40%)}.seg span{padding:6px 4px}fieldset{margin-bottom:7px}.chk{min-height:36px}.go{min-height:48px;margin-top:8px}.go.alt{min-height:44px}small{margin-top:9px}}
 @media(max-height:480px){#msg{top:14%}.touch #hint{bottom:12px}.touch #bar{bottom:60px}}
+#numero{flex:1;width:0;margin-top:10px;min-height:54px;border:0;border-radius:6px;padding:0 14px;font:800 30px "Saira Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.14em;text-align:center;color:var(--ink);background:#fff;-webkit-user-select:text;user-select:text}
+#numero::placeholder{color:#0003}.card p.ou{margin:16px 0 0;text-align:center}#codigo{font-size:84px;font-weight:800;line-height:1;letter-spacing:.08em;text-align:center;font-variant-numeric:tabular-nums}
 #nova{margin:0 0 12px}
 #abre{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:24px;overflow:hidden;color:#fff;background:linear-gradient(#2f7bff,#0b2f9e);transition:opacity .35s}
 #abre.sai{opacity:0;pointer-events:none}
@@ -167,11 +169,12 @@ ol{margin:0 0 12px;padding-left:22px}ol li{padding:4px 0}ol svg{width:20px;heigh
 <div class="sheet" id="sala" hidden><div class="card">
   <h2>Jogar online</h2>
   <p id="sinfo" role="status"></p>
-  <div id="escolhe"><fieldset><legend>Como jogar</legend><div class="seg">
-    <label><input type="radio" name="modo" value="dupla" checked><span>Mesma dupla</span></label>
-    <label><input type="radio" name="modo" value="rival"><span>Um contra o outro</span></label></div></fieldset>
-  <button class="go" id="criar" type="button" disabled>Criar sala</button>
-  <div id="salas"></div></div>
+  <div id="escolhe"><div id="novasala"><fieldset><legend>Como jogar</legend><div class="seg">
+    <label><input type="radio" name="modo" value="rival" checked><span>Um contra o outro</span></label>
+    <label><input type="radio" name="modo" value="dupla"><span>Mesma dupla</span></label></div></fieldset>
+  <button class="go" id="criar" type="button">Criar sala</button><p class="ou">ou entre em uma sala</p></div>
+    <form id="entrarf" class="par"><input id="numero" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="0000" aria-label="Número da sala"><button class="go" id="entrar" type="submit">Entrar</button></form></div>
+  <div id="convite" hidden><p id="codigo"></p><button class="go" id="manda" type="button">Mandar convite</button></div>
   <button class="go alt" id="back3" type="button">Voltar</button>
 </div></div>
 
@@ -205,6 +208,7 @@ ol{margin:0 0 12px;padding-left:22px}ol li{padding:4px 0}ol svg{width:20px;heigh
 <script src="cena.js"></script>
 <script src="falas.js"></script>
 <script src="vozes.js"></script>
+<script src="servidor.js"></script>
 <script src="online.js"></script>
 <script src="jogo.js"></script>
 <script src="app.js"></script>
