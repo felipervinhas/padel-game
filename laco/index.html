@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>LaçoSet</title>
+<meta name="claude:search" content="LaçoSet: jogo de laço comprido em 3D para jogar no navegador. Monte um cavalo crioulo, galope atrás do boi e lace as duas aspas antes dos 100 metros. Contra o computador ou passando o celular entre amigos. Rodeio, tiro de laço, prova campeira, cowboy roping, horse game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#4a2a14">
+<!--app-->
+<style>
+@font-face{font-family:"Saira Condensed";font-weight:500;font-display:swap;src:url(../lib/saira-500.woff2) format("woff2")}
+@font-face{font-family:"Saira Condensed";font-weight:600;font-display:swap;src:url(../lib/saira-600.woff2) format("woff2")}
+@font-face{font-family:"Saira Condensed";font-weight:700;font-display:swap;src:url(../lib/saira-700.woff2) format("woff2")}
+@font-face{font-family:"Saira Condensed";font-weight:800;font-display:swap;src:url(../lib/saira-800.woff2) format("woff2")}
+:root{--blue:#8f5426;--deep:#2a190e;--coral:#e8542c;--ink:#23150b;--ball:#e2f41f;--vidro:linear-gradient(115deg,#fff0 56%,#ffffff17 56% 69%,#fff0 69% 73%,#ffffff17 73% 76%,#fff0 76%),linear-gradient(170deg,#8a5228,#4a2a14);--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#4a2a14;color:var(--ink);font:500 18px/1.35 "Saira Condensed","Arial Narrow",Arial,sans-serif;overflow:hidden;color-scheme:light;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;touch-action:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+html,#cv,#top,#top *,#touch,#touch *{touch-action:none}.sheet *{touch-action:pan-y}
+button:focus-visible,label:focus-within{outline:3px solid var(--ball);outline-offset:2px}
+[hidden]{display:none!important}
+#score{position:fixed;top:calc(12px + var(--sat));left:calc(12px + var(--sal));border-collapse:collapse;background:var(--deep);color:#fff;font-weight:600;border-radius:6px;overflow:hidden;box-shadow:0 3px 0 #0003}
+#score td{padding:5px 10px;text-align:center;min-width:30px;font-variant-numeric:tabular-nums}
+#score tr+tr td{border-top:1px solid #ffffff2b}
+#score .n{text-align:left;min-width:124px}
+#score .n::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:transparent}
+#score .sv .n::before{background:var(--ball)}
+#score .g{background:var(--blue)}
+#score .p{background:#fff;color:var(--ink);font-weight:800;min-width:42px}
+#top{position:fixed;top:calc(12px + var(--sat));right:calc(12px + var(--sar));display:flex;gap:8px}
+#top button{height:44px;padding:0 14px;border-radius:6px;background:var(--deep);color:#fff;font-weight:600}
+#msg{position:fixed;left:0;right:0;top:25%;text-align:center;pointer-events:none;color:#fff;opacity:0;transform:translateY(8px);transition:opacity .15s,transform .15s}
+#msg.on{opacity:1;transform:none}
+#msg b{display:inline-block;background:var(--coral);padding:4px 22px 6px;font-size:clamp(30px,6vw,52px);font-weight:800;line-height:1.1;border-radius:6px}
+#msg.nosso b{background:var(--ball);color:var(--ink)}
+#msg span{display:table;margin:6px auto 0;background:var(--deep);padding:3px 14px;border-radius:5px;font-weight:600}
+#msg span:empty{display:none}
+#falas{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#falas p{position:absolute;left:0;top:0;margin:0;max-width:min(250px,64vw);padding:5px 13px 6px;border-radius:14px;background:#fff;color:var(--ink);font-weight:700;font-size:19px;line-height:1.15;box-shadow:0 3px 0 #2a190e40}
+#falas p:first-child{background:var(--ball)}
+#falas p::after{content:"";position:absolute;left:var(--bico,50%);top:100%;margin:-1px 0 0 -8px;border:8px solid transparent;border-bottom:0;border-top:10px solid #fff}
+#falas p:first-child::after{border-top-color:var(--ball)}
+#falas .baixo::after{top:auto;bottom:100%;margin:0 0 -1px -8px;transform:scaleY(-1)}
+#falas .fora::after{display:none}
+#falas b{display:none;margin-right:7px;color:var(--blue)}#falas .fora b{display:inline}
+#hint{position:fixed;left:50%;bottom:calc(18px + var(--sab));transform:translateX(-50%);background:var(--deep);color:#fff;padding:7px 16px;border-radius:6px;font-weight:600;text-align:center;max-width:calc(100% - 32px);width:max-content}
+#bar{position:fixed;left:50%;bottom:calc(76px + var(--sab));transform:translateX(-50%);width:min(300px,62vw);height:18px;background:var(--deep);border-radius:5px;padding:3px}
+#bar i{display:block;height:100%;width:0;background:#fff;border-radius:2px}
+#bar::after{content:"";position:absolute;top:0;bottom:0;left:62%;width:17%;border:3px solid var(--ball);border-radius:4px}
+#touch{display:none}
+.touch #touch{display:block}
+#stick{position:fixed;left:calc(20px + var(--sal));bottom:calc(24px + var(--sab));width:128px;height:128px;border-radius:50%;background:#2a190e40;border:3px solid #ffffff80;pointer-events:none;opacity:.55}
+#stick.on{opacity:.8;background:#2a190e33;border-color:#ffffffc0}
+#forca{position:fixed;left:0;top:0;width:18px;background:var(--deep);border-radius:5px;padding:3px;display:flex;align-items:flex-end}
+#forca i{display:block;width:100%;height:0;background:#fff;border-radius:2px}#forca.certa i{background:var(--ball)}#forca.passou i{background:#ff6a3d}
+#forca::after{content:"";position:absolute;left:0;right:0;bottom:61.6%;height:17%;border:3px solid var(--ball);border-radius:4px}
+#score,#hint,#bar,#forca{pointer-events:none}
+#stick i{position:absolute;left:36px;top:36px;width:50px;height:50px;border-radius:50%;background:#fff}
+#btns{position:fixed;right:calc(16px + var(--sar));bottom:calc(20px + var(--sab));width:178px;height:166px}
+#btns button{position:absolute;border-radius:50%;font-weight:700;background:#fff;touch-action:none;box-shadow:0 4px 0 #2a190e55}
+#btns button.on{transform:translateY(3px);background:var(--ball);box-shadow:none}
+#bd{right:0;bottom:0;width:92px;height:92px;font-size:22px}
+#bl{left:0;bottom:4px;width:74px;height:74px}
+#bs{right:12px;top:0;width:70px;height:70px}
+.touch #hint{bottom:calc(196px + var(--sab))}.touch #bar{bottom:calc(244px + var(--sab))}
+.sheet{position:fixed;inset:0;overflow:auto;display:flex;touch-action:pan-y;padding:calc(16px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal))}
+.card{margin:auto auto auto clamp(0px,5vw,80px);width:min(440px,100%);background:var(--vidro);color:#fff;border:2px solid #bfeaff73;border-radius:12px;padding:clamp(16px,3vw,28px);box-shadow:0 14px 40px #2a190e59}
+h1,h2{font-weight:800;line-height:1;margin:0 0 6px;font-size:clamp(38px,6vw,52px)}
+.topo{display:flex;align-items:center;gap:18px;margin-bottom:14px}.topo h1{flex:0 0 min(176px,46%);margin:0}.topo svg{display:block;width:100%}.topo p{margin:0}
+.card p{margin:0 0 14px}
+fieldset{border:0;padding:0;margin:0 0 10px}
+legend{font-weight:700;padding:0;margin-bottom:4px;width:100%}
+legend em{float:right;font-style:normal;font-weight:500;color:#dcebff}
+.seg{display:flex;background:#1e100899;border-radius:6px;padding:3px}
+.seg label{flex:1;text-align:center;border-radius:4px;cursor:pointer;position:relative}
+.seg input{position:absolute;opacity:0;inset:0}
+.seg span{display:block;padding:9px 4px;font-weight:600}
+.seis{flex-wrap:wrap}.seis label{flex:1 0 30%}
+.seis .venceu span::after{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:7px;background:var(--ball)}
+.seg input:checked+span{background:#fff;color:var(--ink);font-weight:700;border-radius:4px}.seis .venceu input:checked+span::after{box-shadow:0 0 0 1.5px var(--ink)}
+.chk{display:flex;gap:10px;align-items:center;min-height:42px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--ball);flex:none}
+.go{display:block;width:100%;min-height:54px;border-radius:6px;background:var(--ball);color:var(--ink);font-weight:800;font-size:24px;margin-top:10px}
+.go.alt{background:#ffffff26;color:#fff;font-weight:700;font-size:19px;min-height:46px}.par{display:flex;gap:10px}.par .go{flex:1}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px;margin:0 0 12px}
+dt{font-weight:800;color:var(--ball)}dd{margin:0}
+small{display:block;margin-top:12px;font-size:16px;color:#dcebff}
+ol{margin:0 0 12px;padding-left:22px}ol li{padding:4px 0}ol svg{width:20px;height:22px;vertical-align:-4px;margin:0 2px}
+#subiu{background:var(--ball);color:var(--ink);border-radius:6px;padding:9px 14px;font-weight:700}
+#stats{width:100%;border-collapse:collapse;margin:8px 0 6px}
+#stats td{padding:7px 4px;border-top:1px solid #ffffff3d;text-align:center;font-weight:700}
+#stats td:first-child{text-align:left;font-weight:500}
+@media(max-width:520px){#score{font-size:16px}#score .n{min-width:96px}#score td{padding:4px 7px}#top{flex-direction:column}#top button{padding:0 10px;font-size:16px}}
+@media(max-height:760px){.card{padding-block:16px}.topo{margin-bottom:8px}.topo h1{flex-basis:min(136px,40%)}.seg span{padding:6px 4px}fieldset{margin-bottom:7px}.chk{min-height:36px}.go{min-height:48px;margin-top:8px}.go.alt{min-height:44px}small{margin-top:9px}}
+@media(max-height:480px){#msg{top:14%}.touch #hint{bottom:12px}.touch #bar{bottom:60px}}
+#numero{flex:1;width:0;margin-top:10px;min-height:54px;border:0;border-radius:6px;padding:0 14px;font:800 30px "Saira Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.14em;text-align:center;color:var(--ink);background:#fff;-webkit-user-select:text;user-select:text}
+#numero::placeholder{color:#0003}.card p.ou{margin:16px 0 0;text-align:center}#codigo{font-size:84px;font-weight:800;line-height:1;letter-spacing:.08em;text-align:center;font-variant-numeric:tabular-nums}
+#nova{margin:0 0 12px}
+#abre{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:24px;overflow:hidden;color:#fff;background:linear-gradient(#b0713a,#4a2a14);transition:opacity .35s}
+#abre.sai{opacity:0;pointer-events:none}
+#abre::before{content:"";position:absolute;inset:0;background:linear-gradient(101deg,#fff0 74%,#9fe0ff42 74%),linear-gradient(101deg,#fff0 82%,#ffffff26 82% 88%,#fff0 88% 90%,#ffffff26 90% 91.5%,#fff0 91.5%),linear-gradient(176.6deg,#fff0 81%,#fff 81.1% 82.6%,#fff0 82.7%)}
+#abre>*{position:relative}#abre svg{width:min(420px,70vw,72vh);overflow:visible}
+#abre div{width:min(260px,60vw);height:8px;border-radius:4px;background:#1e100899;overflow:hidden}#abre i{display:block;height:100%;width:0;background:var(--ball)}
+#abre p{margin:0;font-size:18px;font-weight:600;background:var(--deep);padding:4px 14px;border-radius:5px}
+
+@keyframes quica{0%{transform:translateY(-760px);animation-timing-function:cubic-bezier(.5,0,.9,.6)}48%{transform:none;animation-timing-function:cubic-bezier(.2,.6,.5,1)}66%{transform:translateY(-92px);animation-timing-function:cubic-bezier(.5,0,.8,.4)}84%{transform:none;animation-timing-function:ease-out}92%{transform:translateY(-18px);animation-timing-function:ease-in}100%{transform:none}}
+#bd{width:124px;height:124px;font-size:27px}#btns{width:124px;height:124px;right:calc(22px + var(--sar));bottom:calc(26px + var(--sab))}
+.gente label:first-child{flex:2.6}.gente label:nth-child(2){flex:1.5}
+#score .arm{white-space:nowrap;text-align:left}#score .arm i{display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid #ffffff70;margin-right:4px;vertical-align:-1px}#score .arm .sim{background:var(--ball);border-color:var(--ball)}#score .arm .nao{background:var(--coral);border-color:var(--coral)}
+#mira{position:fixed;left:50%;bottom:calc(74px + var(--sab));transform:translateX(-50%);width:min(520px,calc(100vw - 32px));display:flex;align-items:center;gap:10px;color:#fff;font-weight:600;background:var(--deep);border-radius:8px;padding:8px 12px;pointer-events:none}
+#mira div{position:relative;flex:1;height:26px;background:#ffffff2e;border-radius:4px;overflow:hidden}#faixa{position:absolute;top:0;bottom:0;background:var(--ball);opacity:.8}#risco{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:#fff;box-shadow:0 0 0 2px #23150b}
+#mira.certa #faixa{opacity:1}#mira.certa{box-shadow:0 0 0 3px var(--ball)}
+.touch #mira{bottom:calc(236px + var(--sab))}.touch #hint{bottom:calc(186px + var(--sab))}
+#reta{position:fixed;top:calc(20px + var(--sat));left:50%;transform:translateX(-50%);width:min(300px,30vw);height:10px;border-radius:5px;background:var(--deep);pointer-events:none}#reta i{position:absolute;top:-4px;width:18px;height:18px;border-radius:50%;margin-left:-9px;background:#fff;border:3px solid var(--deep)}#reta #boi{background:var(--coral)}#reta b{position:absolute;top:16px;right:0;background:var(--deep);color:#fff;padding:1px 9px;border-radius:5px;font-variant-numeric:tabular-nums}#reta.pouco b{background:var(--coral)}
+#erro{background:var(--coral);border-radius:6px;padding:9px 14px;font-weight:700}#stats tr:first-child td{border:0;font-weight:500}
+@media(max-width:760px){#reta{top:calc(184px + var(--sat));width:calc(100vw - 48px)}}
+@media(max-width:760px) and (max-height:520px),(max-height:480px){#reta{top:calc(20px + var(--sat));left:45%;width:23vw}.touch #hint{bottom:14px}.touch #mira{bottom:62px;width:min(400px,46vw)}}
+#top #mute{order:3}.par .go.alt{font-size:18px;white-space:nowrap;padding:0 4px}
+</style>
+</head>
+<body>
+<div id="abre">
+  <svg viewBox="0 0 560 300" role="img" aria-label="LaçoSet"><text x="0" y="138" font-family="Saira Condensed,Arial Narrow,Arial" font-weight="800" font-style="italic" font-size="168" fill="#fff" textLength="430" lengthAdjust="spacingAndGlyphs">LAÇO</text><text x="0" y="288" font-family="Saira Condensed,Arial Narrow,Arial" font-weight="800" font-style="italic" font-size="168" fill="#fff" textLength="330" lengthAdjust="spacingAndGlyphs">SET</text><g class="bola"><path d="M352 246c8-46 60-70 112-58s86 48 60 78-92 26-132 4" fill="none" stroke="#e2f41f" stroke-width="13" stroke-linecap="round"/><path d="M392 270c-14 14-30 20-52 20" fill="none" stroke="#e2f41f" stroke-width="13" stroke-linecap="round"/></g></svg>
+  <div role="progressbar" aria-label="Carregando o jogo"><i id="load"></i></div>
+  <p>Desenvolvido por Felipe R. Vinhas</p>
+</div>
+<canvas id="cv" aria-label="Cancha de laço em 3D"></canvas>
+
+<table id="score" hidden><tbody id="sb"></tbody></table>
+<div id="top" hidden><button id="cam" type="button">Câmera: Dinâmica</button><button id="mute" type="button">Som ligado</button><button id="pause" type="button">Pausar</button></div>
+<div id="msg" role="status"><b></b><span></span></div>
+<div id="reta" hidden aria-hidden="true"><i id="cav"></i><i id="boi"></i><b id="resta"></b></div>
+<div id="mira" hidden aria-hidden="true"><span>Perto</span><div><i id="faixa"></i><i id="risco"></i></div><span>Longe</span></div>
+<div id="hint" hidden></div>
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <div id="btns"><button id="bd" type="button">Laçar</button></div>
+</div>
+
+<div class="sheet" id="menu"><form class="card" id="form">
+  <div class="topo"><h1><svg viewBox="0 0 560 300" role="img" aria-label="LaçoSet"><text x="0" y="138" font-family="Saira Condensed,Arial Narrow,Arial" font-weight="800" font-style="italic" font-size="168" fill="#fff" textLength="430" lengthAdjust="spacingAndGlyphs">LAÇO</text><text x="0" y="288" font-family="Saira Condensed,Arial Narrow,Arial" font-weight="800" font-style="italic" font-size="168" fill="#fff" textLength="330" lengthAdjust="spacingAndGlyphs">SET</text><g><path d="M352 246c8-46 60-70 112-58s86 48 60 78-92 26-132 4" fill="none" stroke="#e2f41f" stroke-width="13" stroke-linecap="round"/><path d="M392 270c-14 14-30 20-52 20" fill="none" stroke="#e2f41f" stroke-width="13" stroke-linecap="round"/></g></svg></h1><p>Laço comprido: 100 metros, duas aspas.</p></div>
+  <button class="go alt" id="nova" type="button" hidden>Atualizar para a versão nova</button>
+<p id="erro" hidden></p>
+  <fieldset><legend>Categoria<em id="rank"></em></legend><div class="seg seis">
+    <label><input type="radio" name="level" id="l1" value="sexta" checked><span>Sexta</span></label>
+    <label><input type="radio" name="level" id="l2" value="quinta"><span>Quinta</span></label>
+    <label><input type="radio" name="level" id="l3" value="quarta"><span>Quarta</span></label>
+    <label><input type="radio" name="level" id="l4" value="terceira"><span>Terceira</span></label>
+    <label><input type="radio" name="level" id="l5" value="segunda"><span>Segunda</span></label>
+    <label><input type="radio" name="level" id="l6" value="primeira"><span>Primeira</span></label></div></fieldset>
+  <fieldset><legend>Quem laça</legend><div class="seg gente">
+    <label><input type="radio" name="quem" value="teo" checked><span>Contra o Téo</span></label>
+    <label><input type="radio" name="quem" value="1"><span>Só eu</span></label>
+    <label><input type="radio" name="quem" value="2"><span>2</span></label>
+    <label><input type="radio" name="quem" value="3"><span>3</span></label>
+    <label><input type="radio" name="quem" value="4"><span>4</span></label></div></fieldset>
+  <fieldset><legend>Armadas para cada um</legend><div class="seg">
+    <label><input type="radio" name="n" value="3" checked><span>3</span></label>
+    <label><input type="radio" name="n" value="5"><span>5</span></label>
+    <label><input type="radio" name="n" value="10"><span>10</span></label></div></fieldset>
+  <fieldset><legend>Seu cavalo</legend><div class="seg seis">
+    <label><input type="radio" name="pelo" value="Gateado" checked><span>Gateado</span></label>
+    <label><input type="radio" name="pelo" value="Mouro"><span>Mouro</span></label>
+    <label><input type="radio" name="pelo" value="Tobiano"><span>Tobiano</span></label>
+    <label><input type="radio" name="pelo" value="Colorado"><span>Colorado</span></label>
+    <label><input type="radio" name="pelo" value="Zaino"><span>Zaino</span></label>
+    <label><input type="radio" name="pelo" value="Oveiro"><span>Oveiro</span></label></div></fieldset>
+  <button class="go" id="play" type="submit">Laçar</button>
+  <div class="par"><button class="go alt" id="how" type="button">Como jogar</button><button class="go alt" id="aj" type="button">Ajustes</button><button class="go alt" id="inst" type="button" hidden>Instalar o jogo</button></div>
+  <small>Desenvolvido por Felipe R. Vinhas</small>
+</form></div>
+
+<div class="sheet" id="help" hidden><div class="card">
+  <h2>Como jogar</h2>
+  <dl id="keys"></dl>
+  <p>O cavalo só anda, vira e laça quando você manda. Cada boi dá direito a uma armada só.</p>
+  <button class="go" id="back" type="button">Entendi</button>
+</div></div>
+
+<div class="sheet" id="ajustes" hidden><div class="card">
+  <h2>Ajustes</h2>
+  <fieldset><legend>Giro do laço, visto de cima</legend><div class="seg">
+    <label><input type="radio" name="giro" value="Anti-horário" checked><span>Anti-horário</span></label>
+    <label><input type="radio" name="giro" value="Horário"><span>Horário</span></label></div></fieldset>
+  <fieldset><legend>Vento</legend><div class="seg">
+    <label><input type="radio" name="vento" value="Brisa" checked><span>Brisa</span></label>
+    <label><input type="radio" name="vento" value="Sem vento"><span>Sem vento</span></label>
+    <label><input type="radio" name="vento" value="Minuano"><span>Minuano</span></label></div></fieldset>
+  <p>O vento só balança o laço. Ele não muda onde a armada cai.</p>
+  <button class="go" id="back3" type="button">Pronto</button>
+</div></div>
+
+<div class="sheet" id="instalar" hidden><div class="card">
+  <h2>Instalar o jogo</h2>
+  <p>Ele vira um ícone no seu celular, abre em tela cheia e funciona sem internet.</p>
+  <ol id="passos"></ol>
+  <button class="go" id="back2" type="button">Entendi</button>
+</div></div>
+
+<div class="sheet" id="paused" hidden><div class="card">
+  <h2>Pausa</h2><p id="pcat"></p>
+  <button class="go" id="resume" type="button">Continuar</button>
+  <div class="par"><button class="go alt" id="how2" type="button">Como jogar</button><button class="go alt" id="aj2" type="button">Ajustes</button></div>
+  <button class="go alt" id="quit" type="button">Sair da prova</button>
+</div></div>
+
+<div class="sheet" id="end" hidden><div class="card">
+  <h2 id="et"></h2><p id="es"></p>
+  <p id="subiu" hidden></p>
+  <table id="stats"></table>
+  <button class="go" id="next" type="button" hidden></button>
+  <button class="go" id="again" type="button">Jogar de novo</button>
+  <button class="go alt" id="tomenu" type="button">Mudar opções</button>
+</div></div>
+
+<script src="../lib/three.min.js"></script>
+<script src="sim.js"></script>
+<script src="bichos.js"></script>
+<script src="cena.js"></script>
+<script src="jogo.js"></script>
+</body>
+</html>

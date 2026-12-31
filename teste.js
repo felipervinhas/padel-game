@@ -158,3 +158,15 @@ if (!so) for (const q of ['bom', 'amador']) assert(tabela[q][5] < tabela[q][0] -
   { let bateu = 0; const g = P.createGame({ level: 'quarta', length: 'rapida' }, (e, d) => { if (e === 'hit' && d.id === 0) bateu++; }); g.m.turn = 1; for (let i = 0; i < 120 * 20; i++) { const x = g.players[0].x, r = g.phase === 'rally'; g.step(); if (r && g.phase === 'rally') ok(Math.abs(g.players[0].x - x) < 0.002, 'ninguém anda pela pessoa'); } ok(!bateu, 'ninguém bate pela pessoa'); }
   console.log('ping pong ok');
 }
+
+// ---------- Laço comprido: regras, placar e armadas inteiras ----------
+{
+  const L = require('./laco/sim.js'), ok = (c, t) => { if (!c) { console.error('laço: FALHOU ' + t); process.exit(1); } };
+  { const g = L.createGame({ level: 'quarta' }); g.press(); while (!g.res && g.t < 60) g.step(); ok(g.cav.z === 0 && !g.res.boa && /limite/.test(g.res.porque), 'sem comando o cavalo não anda nem laça, e o boi passa do limite'); }
+  { const m = L.newMatch(['Você', 'Téo'], 3); for (const b of [1, 0, 1, 1, 0, 1]) L.anota(m, b); ok(m.winner < 0 && m.subita && m.vez === 0, 'empate vai para a morte súbita'); L.anota(m, 1); ok(m.winner < 0, 'espera o outro laçar'); L.anota(m, 0); ok(m.winner === 0, 'quem errou perde'); }
+  { const m = L.newMatch(['a', 'b', 'c'], 1); for (const b of [1, 0, 1]) L.anota(m, b); ok(m.fora[1] && m.vez === 0, 'só os empatados seguem'); L.anota(m, 0); ok(m.vez === 2, 'quem saiu não laça mais'); L.anota(m, 1); ok(m.winner === 2, 'vence quem acertou'); }
+  ok(L.limite(0) === 100 && L.limite(2) === 60 && L.limite(9) === 40, 'a cancha encurta na morte súbita');
+  for (const l of ['sexta', 'primeira']) for (let k = 0; k < 20; k++) { const m = L.newMatch(['a', 'b'], 3); let n = 0; while (m.winner < 0 && n++ < 400) { const g = L.createGame({ level: l, aperto: m.aperto || 0 }), b = L.bot(g, 0.1); while (!g.res) { b(); g.step(); } L.anota(m, g.res.boa); } ok(m.winner >= 0 && n < 120, `a prova termina na ${l} (${n} armadas)`); }
+  let antes = 0; for (const c of [L.CATS[0], L.CATS[5]]) { let b = 0; for (let i = 0; i < 200; i++) { const r = L.armadaDoBot(c.id); ok(r.porque, 'armada até o fim'); b += r.boa; } ok(b / 200 > antes + 0.12, `o Téo laça melhor na ${c.nome} (${b / 2}%)`); antes = b / 200; }
+  console.log('laço ok');
+}

@@ -1,6 +1,6 @@
 // Monta em "dist" a versão que vai para a internet:  node publicar.mjs
 // Na raiz fica o CenterGame (a escolha de jogos), com a ficha do app (manifest.json) e o guarda-tudo (sw.js), que faz tudo rodar sem internet.
-// Cada jogo vai para a sua pasta: padel/ (que vem da raiz do projeto), tenis/, beach/ e ping/. Os quatro usam a mesma lib/ e os mesmos modelos/.
+// Cada jogo vai para a sua pasta: padel/ (que vem da raiz do projeto), tenis/, beach/, ping/ e laco/. Os cinco usam a mesma lib/ e os mesmos modelos/.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
 const RAIZ = path.dirname(fileURLToPath(import.meta.url)), DIST = path.join(RAIZ, 'dist');
 const PADEL = ['index.html', 'marca.js', 'sim.js', 'jogadores.js', 'cena.js', 'falas.js', 'vozes.js', 'jogo.js'], PASTAS = ['modelos', 'lib'];
@@ -9,10 +9,10 @@ const endereco = (site || (app && ramo ? `https://${ramo.replace(/\//g, '-')}.${
 const le = f => fs.readFileSync(path.join(RAIZ, f), 'utf8'), grava = (f, t) => fs.writeFileSync(path.join(DIST, f), t);
 const troca = (t, a, b, onde) => { if (!t.includes(a)) throw new Error(`${onde} perdeu "${a}"`); return t.replaceAll(a, b); };
 const NOME = le('center/index.html').match(/<title>(.*?)<\/title>/)[1];
-const resumo = 'Padel, tênis, beach tennis e ping pong em 3D. Jogue no navegador ou instale no celular.';
+const resumo = 'Padel, tênis, beach tennis, ping pong e laço comprido em 3D. Jogue no navegador ou instale no celular.';
 
 fs.rmSync(DIST, { recursive: true, force: true });
-for (const p of ['padel', 'tenis', 'beach', 'ping']) fs.mkdirSync(path.join(DIST, p), { recursive: true });
+for (const p of ['padel', 'tenis', 'beach', 'ping', 'laco']) fs.mkdirSync(path.join(DIST, p), { recursive: true });
 for (const p of PASTAS) fs.cpSync(path.join(RAIZ, p), path.join(DIST, p), { recursive: true });
 fs.cpSync(path.join(RAIZ, 'vozes'), path.join(DIST, 'padel/vozes'), { recursive: true });      // o beach tennis também usa estas falas
 for (const p of ['fotos', 'icones']) fs.cpSync(path.join(RAIZ, 'center', p), path.join(DIST, p), { recursive: true });
@@ -33,7 +33,7 @@ for (const f of PADEL) {
   if (f === 'cena.js') t = troca(t, "'modelos/'", "'../modelos/'", f);
   grava('padel/' + f, t);
 }
-for (const j of ['tenis', 'beach', 'ping']) for (const f of fs.readdirSync(path.join(RAIZ, j))) if (/\.(js|html)$/.test(f)) grava(`${j}/${f}`, f === 'index.html' ? troca(le(`${j}/${f}`), '</body>', VOLTA, j) : le(`${j}/${f}`));
+for (const j of ['tenis', 'beach', 'ping', 'laco']) for (const f of fs.readdirSync(path.join(RAIZ, j))) if (/\.(js|html)$/.test(f)) grava(`${j}/${f}`, f === 'index.html' ? troca(le(`${j}/${f}`), '</body>', VOLTA, j) : le(`${j}/${f}`));
 
 const cabeca = `<link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icones/192.png">
